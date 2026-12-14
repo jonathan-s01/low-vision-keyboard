@@ -39,3 +39,25 @@ import Testing
         }
     }
 }
+
+@Test func olderSettingsKeepWorking() throws {
+    var settings = KeyboardSettings(savedText: [SavedText(name: "Email", text: "me@example.com")])
+    settings.typing.keySpacing = 9
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
+    var typing = json["typing"] as! [String: Any]
+    typing["arrangement"] = nil
+    json["typing"] = typing
+    json["speech"] = nil
+    let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: json))
+    #expect(loaded == settings)
+}
+
+@Test func darkThemeIsOptional() {
+    var settings = KeyboardSettings()
+    #expect(settings.theme(isDark: true) == settings.activeTheme)
+    settings.darkThemeID = Theme.starters[1].id
+    #expect(settings.theme(isDark: true) == Theme.starters[1])
+    #expect(settings.theme(isDark: false) == settings.activeTheme)
+    settings.darkThemeID = UUID()
+    #expect(settings.theme(isDark: true) == settings.activeTheme)
+}

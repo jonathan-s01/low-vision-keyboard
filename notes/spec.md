@@ -90,7 +90,7 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 - Autocorrect is optional and runs when a word is finished. Delete straight after a correction brings back what was typed. It uses a free component if one fits.
 - No running suggestions while typing. Jonathan doesn't need them.
 - Height is adjustable up to about half the screen. An extra number row is optional and off by default.
-- QWERTY first. An optional layout with six keys per row, about 65 points wide each, comes later.
+- QWERTY first. An optional layout with six keys per row, about 65 points wide each, is available too, in alphabetical order.
 
 ### Swipe typing
 
@@ -108,6 +108,8 @@ This is essential, because Jonathan uses it constantly. It is in the first relea
 ## 5. Large preview strip
 
 An optional strip at the top of the keyboard. It shows the current word in large text and the key under the finger. It uses the theme's colours and can be turned off to save height.
+
+A separate option shows a large copy of the pressed key above the finger, in that key's colours, inside the keyboard.
 
 ## 6. Speech
 
@@ -146,6 +148,17 @@ A page of large buttons that each type a saved piece of text, such as an email a
 - Buttons use the theme's colours.
 - Not meant for passwords, because the text is stored without extra protection. The app says so.
 
+## Arrows and tools page
+
+Opens from its own key. Moving the cursor is the top priority here.
+
+- Very large left and right arrows, which repeat when held.
+- Word left, word right, start of paragraph and end of paragraph.
+- Each move speaks the character or words the cursor passed. Reaching the edge of the visible text says "start" or "end".
+- Up and down by screen line isn't possible, because iOS doesn't tell keyboards where lines break.
+- "Read sentence" speaks the last sentence, and "Read all" speaks all the text iOS shows the keyboard. That may not be the whole message.
+- Theme buttons switch looks quickly. The choice is remembered when Full Access is on.
+
 ## 9. Feedback
 
 Optional click sounds and vibration, with a different feel for letters, space, delete and return. Both are treated as needing Full Access.
@@ -160,15 +173,15 @@ The keyboard leaves Apple's button alone. Where a phone doesn't show one, the ne
 - Every control works with VoiceOver and Voice Control, has a target of at least 44 by 44 points, and never relies on colour alone.
 - Setup explains how to turn the keyboard on and what Full Access does.
 - Themes can be copied, renamed, exported and imported as files.
+- A backup file holds every theme, setting, favourite and saved text, and can restore them. The app warns that the file contains the saved text.
 
 ## Release plan
 
 1. **Phone test.** A bare keyboard that checks speech, shared settings, readable text, dictation and memory on a real iPhone. The results can change this spec.
-2. **First release.** iPhone and iPad typing, swipe typing, per-key and bulk styling, starting themes, contrast help, speech, preview strip, emoji with the 10 favourites, and saved text.
-3. **Second release.** Autocorrect, wide-key layout, emoji search, automatic light and dark themes, theme files.
-4. **Later.** Photo backgrounds, other languages, App Store.
+2. **First release.** Everything above, including swipe typing, autocorrect, the arrows and tools page, emoji search, wide keys, light and dark themes, theme files and backup.
+3. **Later.** Photo backgrounds, the FUTO swipe model if it proves better, other languages, App Store.
 
-The simulator can be used until a real phone is set up, so building starts alongside the phone test instead of waiting for it.
+Jonathan tests on a real phone. Everything before that relies on builds and automatic tests.
 
 ## Who builds what
 
@@ -188,4 +201,4 @@ KeyboardKit is not used. It is now closed source, and its emoji and theme featur
 - Every starting theme has at least 7:1 text contrast on every key.
 - Ten minutes of typing and emoji browsing on a real iPhone never makes iOS close the keyboard.
 - VoiceOver can read and type with every key.
-- Swiped common words are right most of the time. The target is set once a public set of swipe recordings has been used for a first measurement.
+- Swiped common words are right most of the time. On 3,323 published recordings of real swipes, the first version got the right word first 80% of the time, and in its top three 88% of the time. These weren't recorded on this keyboard.

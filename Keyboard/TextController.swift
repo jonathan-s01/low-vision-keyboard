@@ -1,0 +1,552 @@
+import KeyboardCore
+import UIKit
+
+extension CapitalsRule {
+    init(_ type: UITextAutocapitalizationType?) {
+        switch type {
+        case .words: self = .words
+        case .sentences: self = .sentences
+        case .allCharacters: self = .allCharacters
+        default: self = .none
+        }
+    }
+}
+
+/// Edits the text field and keeps the typing state: shift, page, the last swiped word and
+/// the last correction. Every edit goes through one queue, so a swipe still being decoded
+/// never lets later keys land before it.
+@MainActor
+final class TextController {
+    struct SwipeRecord {
+        var word: String
+        /// Lower case, best first, as the decoder gave them.
+        var candidates: [String]
+        var chosen: Int
+        var mode: ShiftModel.Mode
+    }
+
+    struct CorrectionRecord: Equatable {
+        let typed: String
+        let corrected: String
+        /// What finished the word: a space, return or punctuation.
+        let trigger: String
+    }
+
+    private struct ContextSnapshot: Equatable {
+        var before: String?
+        var after: String?
+    }
+
+    private enum PendingMove {
+        case named(CursorMove)
+        case slide(Int)
+    }
+
+    var proxyProvider: () -> UITextDocumentProxy
+    var settings = KeyboardSettings() { didSet { planner.settings = settings.speech } }
+    var onSpeak: (([Utterance]) -> Void)?
+    var onChange: (() -> Void)?
+    var onNextKeyboard: (() -> Void)?
+    /// Nil until the word list has loaded. Asking for it starts the load.
+    var correctorProvider: () -> Autocorrector? = { nil }
+    var neighborsProvider: () -> [Character: Set<Character>] = { [:] }
+    var lexicon = LexiconIndex()
+
+    private(set) var planner = SpeechPlanner()
+    private(set) var shift = ShiftModel()
+    private(set) var page = KeyboardPage.letters
+    private(set) var swipe: SwipeRecord?
+    private(set) var correction: CorrectionRecord?
+
+    private var queue = OrderedQueue<@MainActor () -> Void>()
+    private var tracker = OwnEditTracker()
+    /// The last few characters before the cursor, kept by us. Nil means unknown.
+    private var tail: String?
+    private var lastWasSpace = false
+    private var lastSpaceTime: TimeInterval = 0
+    private var wordIsSwiped = false
+    /// The word's first letter was capitalised with shift the person pressed.
+    private var wordIsName = false
+    private var restored: Set<String> = []
+    private var lastMoveSnapshot: ContextSnapshot?
+    private var lastMoveTime: TimeInterval = 0
+    private var deferredMove: PendingMove?
+    private let moveTimer = HoldTimer()
+    private static let tailLength = 12
+    private static let moveWait: TimeInterval = 0.25
+
+    init(proxyProvider: @escaping () -> UITextDocumentProxy) {
+        self.proxyProvider = proxyProvider
+    }
+
+    private var proxy: UITextDocumentProxy { proxyProvider() }
+
+    private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    // MARK: Entry points
+
+    func perform(_ key: Key) {
+        enqueue { [self] in run(key) }
+    }
+
+    func deleteBackward() {
+        enqueue { [self] in performDelete() }
+    }
+
+    func type(_ text: String) {
+        enqueue { [self] in typeCharacter(text) }
+    }
+
+    func insertItem(_ text: String, name: String) {
+        enqueue { [self] in
+            ensureTail()
+            tracker.noteEdit(at: now())
+            onSpeak?(planner.insertedItem(text, name: name))
+            proxy.insertText(text)
+            append(text)
+            clearTransient()
+            wordIsSwiped = false
+            lastWasSpace = false
+            afterEdit()
+        }
+    }
+
+    func move(_ move: CursorMove) {
+        enqueue { [self] in requestMove(.named(move)) }
+    }
+
+    /// Sliding on the space bar: a number of characters, negative for left.
+    func slide(by offset: Int) {
+        enqueue { [self] in requestMove(.slide(offset)) }
+    }
+
+    func show(page newPage: KeyboardPage) {
+        enqueue { [self] in setPage(newPage) }
+    }
+
+    /// Reserve a place for a swipe that is still being decoded.
+    func reserveSwipe() -> Int { queue.reserve() }
+
+    func completeSwipe(_ slot: Int, candidates: [SwipeCandidate]) {
+        queue.fill(slot) { [self] in insertSwipe(candidates.map(\.word)) }
+        drain()
+    }
+
+    func chooseAlternative(at index: Int) {
+        enqueue { [self] in swapSwipedWord(toAlternative: index) }
+    }
+
+    /// Brings back the typed word after a correction.
+    func restoreOriginal() {
+        enqueue { [self] in
+            if let record = correction { restore(record) }
+        }
+    }
+
+    /// Call when the app moves the cursor or changes the field. Our own edits are ignored.
+    func externalChange(force: Bool = false) {
+        if force { restored = [] }
+        if !force && tracker.isOwn(at: now()) { return }
+        forgetPosition()
+        refreshAutoCapitals()
+        onChange?()
+    }
+
+    /// Call on every text or selection notification, so a waiting cursor move can go on.
+    func contextUpdated() {
+        guard deferredMove != nil, !contextIsStale() else { return }
+        flushDeferredMove()
+    }
+
+    // MARK: Reading state
+
+    var alternatives: [String] {
+        guard let record = swipe else { return [] }
+        return alternativeIndices(of: record).map { ShiftModel.cased(record.candidates[$0], mode: record.mode) }
+    }
+
+    var currentWord: String {
+        if let tail {
+            let word = SpeechPlanner.trailingWord(in: tail)
+            if word.count < tail.count { return word }
+        }
+        return SpeechPlanner.trailingWord(in: proxy.documentContextBeforeInput ?? planner.typedBuffer)
+    }
+
+    /// The sentence before the cursor, or all visible text, or the selection. Nil when there is none.
+    func textToRead(all: Bool) -> String? {
+        let proxy = self.proxy
+        let before = proxy.documentContextBeforeInput ?? ""
+        if all {
+            if let selected = proxy.selectedText, !selected.isEmpty { return selected }
+            let text = before + (proxy.documentContextAfterInput ?? "")
+            return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        }
+        let sentence = CursorMovement.lastSentence(in: before)
+        return sentence.isEmpty ? nil : sentence
+    }
+
+    // MARK: Queue
+
+    private func enqueue(_ job: @escaping @MainActor () -> Void) {
+        queue.append(job)
+        drain()
+    }
+
+    private func drain() {
+        for job in queue.takeReady() { job() }
+    }
+
+    // MARK: Keys
+
+    private func run(_ key: Key) {
+        switch key.action {
+        case .character(let text):
+            typeCharacter(text)
+        case .space:
+            typeSpace()
+        case .backspace:
+            performDelete()
+        case .returnKey:
+            let pending = autocorrectWord(trigger: "\n")
+            // Return may have sent the message, so delete must not bring the typed word back.
+            insert("\n", spokenFix: pending)
+            afterEdit()
+        case .shift:
+            shift.tap(at: now())
+            if settings.speech.speaksCharacters {
+                onSpeak?([Utterance(shift.mode == .locked ? "caps lock" : shift.mode == .on ? "shift" : "shift off")])
+            }
+            onChange?()
+        case .page(let target):
+            setPage(target)
+        case .nextKeyboard:
+            onNextKeyboard?()
+        }
+    }
+
+    private func setPage(_ newPage: KeyboardPage) {
+        page = newPage
+        refreshAutoCapitals()
+        onChange?()
+    }
+
+    private func typeCharacter(_ text: String) {
+        let isLetter = text.count == 1 && text.first?.isLetter == true
+        if SwipeInsertion.needsSpaceBeforeTyped(text, afterSwipe: swipe != nil) { insertSpaceAfterSwipe() }
+        if isLetter, SpeechPlanner.trailingWord(in: planner.typedBuffer).isEmpty { wordIsName = shift.isManual }
+        let pending = AutocorrectRules.isTrigger(text) ? autocorrectWord(trigger: text) : nil
+        insert(isLetter ? shift.cased(text) : text, spokenFix: pending)
+        correction = pending.map { CorrectionRecord(typed: $0.typed, corrected: $0.corrected, trigger: text) }
+        if isLetter { shift.typedLetter() }
+        afterEdit()
+    }
+
+    private func typeSpace() {
+        ensureTail()
+        let previous = tail?.last
+        let replaces = settings.typing.doubleSpacePeriod
+            && DoubleSpace.shouldReplace(before: tail ?? "", lastWasSpace: lastWasSpace,
+                                         elapsed: now() - lastSpaceTime)
+        if replaces {
+            let before = proxy.documentContextBeforeInput
+            let withoutSpace = before.map { String($0.dropLast()) }
+            _ = planner.deletedBackward(contextBefore: before)
+            tracker.noteEdit(at: now())
+            proxy.deleteBackward()
+            onSpeak?(planner.inserted(".", contextBefore: withoutSpace))
+            _ = planner.inserted(" ", contextBefore: withoutSpace.map { $0 + "." })
+            proxy.insertText(". ")
+            if var current = tail, !current.isEmpty { current.removeLast(); tail = current }
+            append(". ")
+            clearTransient()
+        } else {
+            let pending = autocorrectWord(trigger: " ")
+            insert(" ", spokenFix: pending)
+            correction = pending.map { CorrectionRecord(typed: $0.typed, corrected: $0.corrected, trigger: " ") }
+        }
+        lastWasSpace = true
+        lastSpaceTime = now()
+        if page == .numbers || page == .symbols,
+           PageRules.pageAfterSpace(current: .symbolic, lastTyped: previous) != nil {
+            page = .letters
+        }
+        afterEdit()
+    }
+
+    private func performDelete() {
+        if let record = correction {
+            restore(record)
+            return
+        }
+        if settings.typing.deleteRemovesSwipedWord, let record = swipe {
+            ensureTail()
+            tracker.noteEdit(at: now())
+            for _ in record.word { proxy.deleteBackward() }
+            onSpeak?(planner.deletedWord(record.word))
+            removeFromTail(record.word.count)
+            clearTransient()
+            lastWasSpace = false
+            afterEdit()
+            return
+        }
+        ensureTail()
+        tracker.noteEdit(at: now())
+        onSpeak?(planner.deletedBackward(contextBefore: proxy.documentContextBeforeInput))
+        proxy.deleteBackward()
+        removeFromTail(1)
+        clearTransient()
+        lastWasSpace = false
+        afterEdit()
+    }
+
+    /// Types text and says it. `spokenFix` swaps the typed word for the corrected one in what is said.
+    /// Callers finish with `afterEdit()`.
+    private func insert(_ text: String, spokenFix: (typed: String, corrected: String)? = nil) {
+        ensureTail()
+        tracker.noteEdit(at: now())
+        var spoken = planner.inserted(text, contextBefore: proxy.documentContextBeforeInput)
+        if let spokenFix {
+            spoken = spoken.map { $0.text == spokenFix.typed ? Utterance(spokenFix.corrected, pitch: $0.pitch) : $0 }
+        }
+        onSpeak?(spoken)
+        proxy.insertText(text)
+        append(text)
+        clearTransient()
+        wordIsSwiped = false
+        lastWasSpace = false
+    }
+
+    /// The space a tapped letter needs after a swiped word. It says nothing itself.
+    private func insertSpaceAfterSwipe() {
+        ensureTail()
+        tracker.noteEdit(at: now())
+        _ = planner.inserted(" ", contextBefore: proxy.documentContextBeforeInput)
+        proxy.insertText(" ")
+        append(" ")
+        clearTransient()
+        wordIsSwiped = false
+        lastWasSpace = false
+    }
+
+    // MARK: Autocorrect
+
+    private var fieldAllowsAutocorrect: Bool {
+        let proxy = self.proxy
+        let blocked: Bool
+        switch proxy.keyboardType ?? .default {
+        case .emailAddress, .URL, .webSearch, .asciiCapableNumberPad, .numberPad, .decimalPad,
+             .phonePad, .namePhonePad, .twitter:
+            blocked = true
+        default:
+            blocked = false
+        }
+        return AutocorrectRules.allowsField(autocorrectionOff: proxy.autocorrectionType == .some(.no),
+                                            keyboardBlocks: blocked,
+                                            isSecure: proxy.isSecureTextEntry ?? false)
+    }
+
+    /// Replaces the word before the cursor when it is a tapped word that needs it.
+    private func autocorrectWord(trigger: String) -> (typed: String, corrected: String)? {
+        guard settings.typing.autocorrect, AutocorrectRules.isTrigger(trigger),
+              swipe == nil, !wordIsSwiped, fieldAllowsAutocorrect else { return nil }
+        let proxy = self.proxy
+        if proxy.documentContextAfterInput?.first?.isLetter == true { return nil }
+        let typed = SpeechPlanner.trailingWord(in: planner.typedBuffer)
+        guard !typed.isEmpty else { return nil }
+        ensureTail()
+        let recent = tail ?? ""
+        guard recent.hasSuffix(String(typed.suffix(recent.count))) else { return nil }
+        let corrector = correctorProvider()
+        let neighbors = neighborsProvider()
+        guard let corrected = AutocorrectRules.correction(
+            for: typed, restored: restored, lexicon: lexicon, isName: wordIsName,
+            find: { corrector?.correction(for: $0, neighbors: neighbors) }) else { return nil }
+        tracker.noteEdit(at: now())
+        for _ in typed { proxy.deleteBackward() }
+        proxy.insertText(corrected)
+        _ = planner.deletedWord(typed)
+        _ = planner.insertedWord(corrected)
+        removeFromTail(typed.count)
+        append(corrected)
+        return (typed, corrected)
+    }
+
+    private func restore(_ record: CorrectionRecord) {
+        ensureTail()
+        tracker.noteEdit(at: now())
+        let removed = record.corrected + record.trigger
+        for _ in removed { proxy.deleteBackward() }
+        proxy.insertText(record.typed)
+        _ = planner.deletedWord(removed)
+        onSpeak?(planner.insertedWord(record.typed))
+        removeFromTail(removed.count)
+        append(record.typed)
+        if restored.count > 30 { restored = [] }
+        restored.insert(record.typed.lowercased())
+        clearTransient()
+        wordIsSwiped = false
+        lastWasSpace = false
+        afterEdit()
+    }
+
+    // MARK: Swipe
+
+    private func insertSwipe(_ words: [String]) {
+        guard let best = words.first, !best.isEmpty else {
+            if settings.speech.speaksWords { onSpeak?([Utterance("no match")]) }
+            return
+        }
+        ensureTail()
+        let leading = SwipeInsertion.needsLeadingSpace(before: tail, lastTyped: nil)
+        let mode = shift.mode
+        let shown = ShiftModel.cased(best, mode: mode)
+        tracker.noteEdit(at: now())
+        if leading { _ = planner.inserted(" ", contextBefore: proxy.documentContextBeforeInput) }
+        proxy.insertText((leading ? " " : "") + shown)
+        onSpeak?(planner.insertedWord(shown))
+        append((leading ? " " : "") + shown)
+        shift.typedLetter()
+        clearTransient()
+        swipe = SwipeRecord(word: shown, candidates: words, chosen: 0, mode: mode)
+        wordIsSwiped = true
+        lastWasSpace = false
+        afterEdit()
+    }
+
+    private func alternativeIndices(of record: SwipeRecord) -> [Int] {
+        Array(record.candidates.indices.filter { $0 != record.chosen }.prefix(3))
+    }
+
+    private func swapSwipedWord(toAlternative index: Int) {
+        guard var record = swipe else { return }
+        let indices = alternativeIndices(of: record)
+        guard indices.indices.contains(index) else { return }
+        let newIndex = indices[index]
+        let newWord = ShiftModel.cased(record.candidates[newIndex], mode: record.mode)
+        ensureTail()
+        tracker.noteEdit(at: now())
+        for _ in record.word { proxy.deleteBackward() }
+        proxy.insertText(newWord)
+        _ = planner.deletedWord(record.word)
+        onSpeak?(planner.insertedWord(newWord))
+        removeFromTail(record.word.count)
+        append(newWord)
+        record.word = newWord
+        record.chosen = newIndex
+        swipe = record
+        afterEdit()
+    }
+
+    // MARK: Cursor moves
+
+    private func snapshotNow() -> ContextSnapshot {
+        ContextSnapshot(before: proxy.documentContextBeforeInput, after: proxy.documentContextAfterInput)
+    }
+
+    /// True while a move has been sent but iOS hasn't shown the new text around the cursor yet.
+    private func contextIsStale() -> Bool {
+        guard let last = lastMoveSnapshot, now() - lastMoveTime < Self.moveWait else { return false }
+        return snapshotNow() == last
+    }
+
+    private func requestMove(_ request: PendingMove) {
+        guard contextIsStale() else {
+            performMove(request)
+            return
+        }
+        // Wait for the new context, or a short timeout. A held arrow adds no extra moves.
+        switch (request, deferredMove) {
+        case (.slide(let steps), .slide(let waiting)?): deferredMove = .slide(steps + waiting)
+        case (_, nil): deferredMove = request
+        default: break
+        }
+        moveTimer.once(after: Self.moveWait) { [weak self] in self?.flushDeferredMove() }
+    }
+
+    private func flushDeferredMove() {
+        moveTimer.cancel()
+        guard let request = deferredMove else { return }
+        deferredMove = nil
+        performMove(request)
+    }
+
+    private func performMove(_ request: PendingMove) {
+        let proxy = self.proxy
+        let before = proxy.documentContextBeforeInput
+        let after = proxy.documentContextAfterInput
+        let hasContext = before != nil || after != nil
+        var offset = 0
+        var utterance: Utterance?
+        switch request {
+        case .named(let move):
+            let passed = CursorMovement.passedText(for: move, before: before ?? "", after: after ?? "")
+            offset = CursorOffset.value(for: move, passed: passed, hasContext: hasContext)
+            if hasContext { utterance = CursorSpeech.utterance(for: move, passed: passed, speech: settings.speech) }
+        case .slide(let steps):
+            let forward = steps > 0
+            let count = abs(steps)
+            let passed = forward ? String((after ?? "").prefix(count)) : String((before ?? "").suffix(count))
+            offset = hasContext ? CursorOffset.slide(forward: forward, passed: passed) : steps
+            if hasContext {
+                utterance = CursorSpeech.slideUtterance(forward: forward, passed: passed, speech: settings.speech)
+            }
+        }
+        lastMoveSnapshot = ContextSnapshot(before: before, after: after)
+        lastMoveTime = now()
+        if offset != 0 {
+            tracker.noteEdit(at: now())
+            proxy.adjustTextPosition(byCharacterOffset: offset)
+        }
+        forgetPosition()
+        if let utterance { onSpeak?([utterance]) }
+        afterEdit()
+    }
+
+    // MARK: State
+
+    private func clearTransient() {
+        swipe = nil
+        correction = nil
+    }
+
+    private func forgetPosition() {
+        planner.reset()
+        clearTransient()
+        wordIsSwiped = false
+        wordIsName = false
+        tail = nil
+        lastWasSpace = false
+    }
+
+    private func ensureTail() {
+        if tail == nil {
+            tail = String((proxy.documentContextBeforeInput ?? "").suffix(Self.tailLength))
+        }
+    }
+
+    private func append(_ text: String) {
+        tail = String(((tail ?? "") + text).suffix(Self.tailLength))
+    }
+
+    private func removeFromTail(_ count: Int) {
+        guard var current = tail else { return }
+        current.removeLast(min(count, current.count))
+        tail = current.isEmpty ? nil : current
+    }
+
+    private func afterEdit() {
+        refreshAutoCapitals()
+        onChange?()
+    }
+
+    private func refreshAutoCapitals() {
+        guard settings.typing.automaticCapitals else {
+            shift.clearAutomatic()
+            return
+        }
+        let before = tail ?? proxy.documentContextBeforeInput ?? ""
+        shift.applyAutomatic(AutoCapitals.wantsCapital(rule: CapitalsRule(proxy.autocapitalizationType),
+                                                       before: before))
+    }
+}

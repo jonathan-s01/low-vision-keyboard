@@ -1,0 +1,88 @@
+import KeyboardCore
+import XCTest
+@testable import AccessibleKeyboard
+
+final class StyleEditingTests: XCTestCase {
+    let context = KeyContext()
+
+    func testStarterThemesPassContrast() {
+        for theme in Theme.starters {
+            XCTAssertTrue(StyleEditing.issues(in: theme, context: context).isEmpty, theme.name)
+        }
+    }
+
+    func testApplyUpdatesLastRuleWithSameSelector() {
+        var theme = Theme.starters[0]
+        StyleEditing.apply(KeyStyle(background: .white), to: .row(0), in: &theme)
+        StyleEditing.apply(KeyStyle(text: .black), to: .row(0), in: &theme)
+        XCTAssertEqual(theme.rules.count, 1)
+        XCTAssertEqual(theme.rules[0].style.background, .white)
+        XCTAssertEqual(theme.rules[0].style.text, .black)
+    }
+
+    func testApplyAppendsWhenSelectorIsNotLast() {
+        var theme = Theme.starters[0]
+        StyleEditing.apply(KeyStyle(borderWidth: 1), to: .row(0), in: &theme)
+        StyleEditing.apply(KeyStyle(borderWidth: 2), to: .row(1), in: &theme)
+        StyleEditing.apply(KeyStyle(borderWidth: 3), to: .row(0), in: &theme)
+        XCTAssertEqual(theme.rules.count, 3)
+        let key = KeyboardLayout.letters.rows[0][0]
+        XCTAssertEqual(theme.style(for: key, at: KeyPosition(row: 0, column: 0)).borderWidth, 3)
+    }
+
+    func testFixTextColourUsesBlackOnLightFill() {
+        var theme = Theme.starters[0]
+        StyleEditing.apply(KeyStyle(background: .white, text: RGBAColor(red: 0.9, green: 0.9, blue: 0.9)),
+                           to: .all, in: &theme)
+        XCTAssertFalse(StyleEditing.issues(in: theme, context: context).isEmpty)
+        let fixed = StyleEditing.fixedTextColour(theme, context: context)
+        XCTAssertTrue(fixed.remaining.isEmpty)
+    }
+
+    func testFixTextColourReportsMidGrey() {
+        var theme = Theme.starters[0]
+        let grey = RGBAColor(red: 0.46, green: 0.46, blue: 0.46)
+        StyleEditing.apply(KeyStyle(background: grey, text: grey), to: .all, in: &theme)
+        let fixed = StyleEditing.fixedTextColour(theme, context: context)
+        XCTAssertFalse(fixed.remaining.isEmpty)
+    }
+
+    func testFindabilityWarnsWhenFillAndBorderMatchBackground() {
+        var theme = Theme.starters[0]
+        let dark = RGBAColor(red: 0.05, green: 0.05, blue: 0.05)
+        StyleEditing.apply(KeyStyle(background: dark, border: dark), to: .keys(["a"]), in: &theme)
+        let issues = StyleEditing.findabilityIssues(in: theme, context: context)
+        XCTAssertEqual(issues.map(\.entry.key.id), ["a"])
+        XCTAssertTrue(StyleEditing.findabilityIssues(in: Theme.starters[0], context: context).isEmpty)
+    }
+
+    func testMixedValues() {
+        var theme = Theme.starters[0]
+        StyleEditing.apply(KeyStyle(borderWidth: 5), to: .row(0), in: &theme)
+        let row = GroupValues(selector: .row(0), theme: theme, context: context)
+        XCTAssertEqual(row.common(\.borderWidth), 5)
+        let all = GroupValues(selector: .all, theme: theme, context: context)
+        XCTAssertNil(all.common(\.borderWidth))
+    }
+
+    func testContrastWords() {
+        XCTAssertEqual(ContrastWords.describe(12.64), "Contrast 12.6 to 1, easy to read")
+        XCTAssertEqual(ContrastWords.rounded(6.99), "6.9")
+        XCTAssertEqual(ContrastWords.verdict(2), "very hard to read")
+    }
+
+    func testArrangementChangesKeys() {
+        let qwerty = KeyCatalog.all(context: KeyContext(arrangement: .qwerty))
+        let wide = KeyCatalog.all(context: KeyContext(arrangement: .wide))
+        XCTAssertNotEqual(qwerty, wide)
+        XCTAssertEqual(KeyCatalog.rowCount(page: .letters, context: KeyContext(arrangement: .wide)), 6)
+        XCTAssertLessThan(KeyCatalog.columnCount(page: .letters, context: KeyContext(arrangement: .wide)),
+                          KeyCatalog.columnCount(page: .letters, context: KeyContext()))
+        XCTAssertEqual(KeyCatalog.rowCount(page: .letters, context: KeyContext()), 4)
+    }
+
+    func testNumberRowEntries() {
+        let rows = Set(KeyCatalog.entries(page: .letters, context: KeyContext(showsNumberRow: true)).map(\.position.row))
+        XCTAssertTrue(rows.contains(KeyboardGeometry.numberRowIndex))
+    }
+}

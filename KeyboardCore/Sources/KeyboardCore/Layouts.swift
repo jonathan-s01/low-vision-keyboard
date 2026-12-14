@@ -8,6 +8,15 @@ extension KeyboardLayout {
         bottomRow(switchTo: .numbers, label: "123", spoken: "numbers"),
     ])
 
+    public static let wideLetters = KeyboardLayout(page: .letters, rows: [
+        "abcdef".map(letter),
+        "ghijkl".map(letter),
+        "mnopqr".map(letter),
+        "stuvwx".map(letter),
+        [shift] + "yz".map(letter) + ",.".map(symbol) + [backspace],
+        bottomRow(switchTo: .numbers, label: "123", spoken: "numbers"),
+    ])
+
     public static let numbers = KeyboardLayout(page: .numbers, rows: [
         "1234567890".map(symbol),
         "-/:;()$&@\"".map(symbol),
@@ -24,13 +33,14 @@ extension KeyboardLayout {
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 
-    /// The emoji and saved text pages draw their own grids, so they have no layout here.
-    public static func layout(for page: KeyboardPage) -> KeyboardLayout? {
+    /// The emoji, saved text and tools pages draw their own grids, so they have no layout here.
+    public static func layout(for page: KeyboardPage,
+                              arrangement: LetterArrangement = .qwerty) -> KeyboardLayout? {
         switch page {
-        case .letters: letters
+        case .letters: arrangement == .wide ? wideLetters : letters
         case .numbers: numbers
         case .symbols: symbols
-        case .emoji, .savedText: nil
+        case .emoji, .savedText, .tools: nil
         }
     }
 
@@ -66,10 +76,11 @@ extension KeyboardLayout {
                 action: .nextKeyboard, category: .action, width: 1.2),
             pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.2),
             pageKey(.savedText, label: "★", spoken: "saved text", width: 1.2),
+            pageKey(.tools, label: "✥", spoken: "arrows and tools", width: 1.2),
             Key(id: "space", label: "space", spokenName: "space", action: .space,
-                category: .space, width: 2.9),
+                category: .space, width: 1.9),
             Key(id: "return", label: "return", spokenName: "return", action: .returnKey,
-                category: .action, width: 2),
+                category: .action, width: 1.8),
         ]
     }
 }

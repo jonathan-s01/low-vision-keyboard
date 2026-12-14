@@ -51,11 +51,11 @@ public struct SpeechPlanner: Sendable {
     /// For one typed character. `contextBefore` is from before the insertion.
     public mutating func inserted(_ text: String, contextBefore: String?) -> [Utterance] {
         let before = contextBefore ?? typedBuffer
-        typedBuffer += text
+        defer { record(text) }
         if text.allSatisfy(Self.isWordCharacter) {
             return settings.speaksCharacters ? [Utterance(CharacterNames.spokenName(for: text))] : []
         }
-        let word = Self.trailingWord(in: before)
+        let word = finishedWord(context: before)
         var result: [Utterance] = []
         if settings.speaksWords, !word.isEmpty { result.append(Utterance(word)) }
         // Saying "space" after every word is noise, so the finished word replaces it.
@@ -68,13 +68,13 @@ public struct SpeechPlanner: Sendable {
 
     /// For a whole word from a swipe or a correction.
     public mutating func insertedWord(_ word: String) -> [Utterance] {
-        typedBuffer += word
+        record(word)
         return settings.speaksWords ? [Utterance(word)] : []
     }
 
     /// For emoji and saved text. `name` is spoken, not the text itself.
     public mutating func insertedItem(_ text: String, name: String) -> [Utterance] {
-        typedBuffer += text
+        record(text)
         return settings.speaksInsertedItems ? [Utterance(name)] : []
     }
 
@@ -98,6 +98,18 @@ public struct SpeechPlanner: Sendable {
     public mutating func deletedWord(_ word: String) -> [Utterance] {
         typedBuffer.removeLast(min(word.count, typedBuffer.count))
         return settings.speaksDeletedCharacters ? [Utterance(word, pitch: .low)] : []
+    }
+
+    /// Our own record is always up to date, while iOS can lag behind fast typing. So it wins
+    /// whenever it holds the start of the word.
+    private func finishedWord(context: String) -> String {
+        let own = Self.trailingWord(in: typedBuffer)
+        return own.count < typedBuffer.count ? own : Self.trailingWord(in: context)
+    }
+
+    /// Keeps only enough to know the current word.
+    private mutating func record(_ text: String) {
+        typedBuffer = String((typedBuffer + text).suffix(100))
     }
 
     public static func trailingWord(in text: String) -> String {

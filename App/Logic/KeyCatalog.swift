@@ -1,0 +1,98 @@
+import Foundation
+import KeyboardCore
+
+/// A key, the page it is on and where themes see it.
+struct KeyEntry: Hashable {
+    let page: KeyboardPage
+    let key: Key
+    let position: KeyPosition
+}
+
+/// The typing settings that change which keys exist.
+struct KeyContext: Hashable {
+    var showsNumberRow = false
+    var arrangement = LetterArrangement.qwerty
+
+    init(showsNumberRow: Bool = false, arrangement: LetterArrangement = .qwerty) {
+        self.showsNumberRow = showsNumberRow
+        self.arrangement = arrangement
+    }
+
+    init(_ typing: TypingSettings) {
+        self.init(showsNumberRow: typing.showsNumberRow, arrangement: typing.arrangement)
+    }
+}
+
+extension KeyboardPage {
+    var displayName: String {
+        switch self {
+        case .letters: "Letters"
+        case .numbers: "Numbers"
+        case .symbols: "Symbols"
+        case .emoji: "Emoji"
+        case .savedText: "Saved text"
+        case .tools: "Tools"
+        }
+    }
+}
+
+extension KeyFontWeight {
+    var displayName: String {
+        switch self {
+        case .regular: "Regular"
+        case .medium: "Medium"
+        case .semibold: "Semi-bold"
+        case .bold: "Bold"
+        case .heavy: "Heavy"
+        case .black: "Black"
+        }
+    }
+}
+
+extension LetterArrangement {
+    var displayName: String {
+        switch self {
+        case .qwerty: "QWERTY"
+        case .wide: "Wide keys, A to Z"
+        }
+    }
+}
+
+/// Lists the keys a theme can style.
+enum KeyCatalog {
+    static let pages: [KeyboardPage] = [.letters, .numbers, .symbols]
+
+    static func layout(page: KeyboardPage, context: KeyContext) -> KeyboardLayout? {
+        KeyboardLayout.layout(for: page, arrangement: context.arrangement)
+    }
+
+    static func entries(page: KeyboardPage, context: KeyContext) -> [KeyEntry] {
+        guard let layout = layout(page: page, context: context) else { return [] }
+        var result: [KeyEntry] = []
+        if context.showsNumberRow, page == .letters {
+            for (column, key) in KeyboardLayout.numbers.rows[0].enumerated() {
+                result.append(KeyEntry(page: page, key: key,
+                                       position: KeyPosition(row: KeyboardGeometry.numberRowIndex, column: column)))
+            }
+        }
+        for (row, keys) in layout.rows.enumerated() {
+            for (column, key) in keys.enumerated() {
+                result.append(KeyEntry(page: page, key: key, position: KeyPosition(row: row, column: column)))
+            }
+        }
+        return result
+    }
+
+    static func all(context: KeyContext) -> [KeyEntry] {
+        pages.flatMap { entries(page: $0, context: context) }
+    }
+
+    /// Rows on one page, not counting the number row.
+    static func rowCount(page: KeyboardPage, context: KeyContext) -> Int {
+        layout(page: page, context: context)?.rows.count ?? 0
+    }
+
+    static func columnCount(page: KeyboardPage, context: KeyContext) -> Int {
+        layout(page: page, context: context)?.columnCount ?? 0
+    }
+}

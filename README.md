@@ -2,7 +2,7 @@
 
 A fully customizable visual keyboard for iPhone that makes typing easier with low vision. The name is a working title.
 
-Status: spec in review. See the [keyboard spec](notes/spec.md).
+Status: first version built, not yet tried on a phone. See the [keyboard spec](notes/spec.md) and [how to install it](notes/install-on-iphone.md).
 
 ## What it should do
 
@@ -29,8 +29,22 @@ What iOS allows is covered in the [research notes](notes/research-ios-limits.md)
 
 ## Contents
 
-- `notes/`: research, decisions and open questions
-- `agents/`: task briefs for subagents and the local model
+- `App/`: the app for editing themes and settings
+- `Keyboard/`: the keyboard itself
+- `KeyboardCore/`: shared layouts, themes, speech rules, swipe typing and autocorrect
+- `Checks/`: runs the app and keyboard logic tests on a Mac
+- `notes/`: spec, research and install steps
+- `THIRD_PARTY.md` and `licenses/`: credits for the word and emoji lists
+
+## Build and test
+
+Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+xcodegen generate
+(cd KeyboardCore && swift test)
+(cd Checks && swift test)
+```
 
 ## How work gets done
 

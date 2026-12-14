@@ -11,7 +11,13 @@ public enum KeyAction: Codable, Hashable, Sendable {
 }
 
 public enum KeyboardPage: String, Codable, Hashable, Sendable, CaseIterable {
-    case letters, numbers, symbols, emoji, savedText
+    case letters, numbers, symbols, emoji, savedText, tools
+}
+
+public enum LetterArrangement: String, Codable, Hashable, Sendable, CaseIterable {
+    case qwerty
+    /// Six letters per row in alphabetical order, so each key is much wider.
+    case wide
 }
 
 /// Groups a person can style in one step.

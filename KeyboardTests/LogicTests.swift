@@ -1,0 +1,308 @@
+import CoreGraphics
+import KeyboardCore
+import XCTest
+
+final class LogicTests: XCTestCase {
+    func testShiftDoubleTapLocks() {
+        var shift = ShiftModel()
+        shift.tap(at: 1)
+        XCTAssertEqual(shift.mode, .on)
+        shift.tap(at: 1.2)
+        XCTAssertEqual(shift.mode, .locked)
+        shift.tap(at: 5)
+        XCTAssertEqual(shift.mode, .off)
+    }
+
+    func testShiftSingleTapToggles() {
+        var shift = ShiftModel()
+        shift.tap(at: 1)
+        shift.tap(at: 3)
+        XCTAssertEqual(shift.mode, .off)
+    }
+
+    func testLetterClearsOneShotShiftOnly() {
+        var shift = ShiftModel()
+        shift.tap(at: 0)
+        shift.typedLetter()
+        XCTAssertEqual(shift.mode, .off)
+        shift.tap(at: 10)
+        shift.tap(at: 10.1)
+        shift.typedLetter()
+        XCTAssertEqual(shift.mode, .locked)
+    }
+
+    func testAutomaticShiftNeverOverridesPress() {
+        var shift = ShiftModel()
+        shift.applyAutomatic(true)
+        XCTAssertEqual(shift.mode, .on)
+        shift.applyAutomatic(false)
+        XCTAssertEqual(shift.mode, .off)
+        shift.tap(at: 0)
+        shift.applyAutomatic(false)
+        XCTAssertEqual(shift.mode, .on)
+    }
+
+    func testCasing() {
+        XCTAssertEqual(ShiftModel.cased("hello", mode: .on), "Hello")
+        XCTAssertEqual(ShiftModel.cased("hello", mode: .locked), "HELLO")
+        XCTAssertEqual(ShiftModel.cased("I'm", mode: .off), "I'm")
+    }
+
+    func testSentenceCapitals() {
+        func wants(_ text: String) -> Bool { AutoCapitals.wantsCapital(rule: .sentences, before: text) }
+        XCTAssertTrue(wants(""))
+        XCTAssertTrue(wants("Hi. "))
+        XCTAssertTrue(wants("Hi\n"))
+        XCTAssertFalse(wants("Hi "))
+        XCTAssertFalse(wants("Hi."))
+        XCTAssertFalse(wants("Hi"))
+        XCTAssertTrue(AutoCapitals.wantsCapital(rule: .words, before: "a "))
+        XCTAssertFalse(AutoCapitals.wantsCapital(rule: .none, before: ""))
+    }
+
+    func testDoubleSpace() {
+        XCTAssertTrue(DoubleSpace.shouldReplace(before: "hello ", lastWasSpace: true, elapsed: 0.5))
+        XCTAssertFalse(DoubleSpace.shouldReplace(before: "hello ", lastWasSpace: true, elapsed: 5))
+        XCTAssertFalse(DoubleSpace.shouldReplace(before: "hello. ", lastWasSpace: true, elapsed: 0.5))
+        XCTAssertFalse(DoubleSpace.shouldReplace(before: "hello ", lastWasSpace: false, elapsed: 0.5))
+    }
+
+    func testPageAfterSpace() {
+        XCTAssertEqual(PageRules.pageAfterSpace(current: .symbolic, lastTyped: ")"), .letters)
+        XCTAssertNil(PageRules.pageAfterSpace(current: .symbolic, lastTyped: "7"))
+        XCTAssertNil(PageRules.pageAfterSpace(current: .letters, lastTyped: ")"))
+    }
+
+    func testLeadingSpace() {
+        XCTAssertTrue(SwipeInsertion.needsLeadingSpace(before: "hello", lastTyped: nil))
+        XCTAssertFalse(SwipeInsertion.needsLeadingSpace(before: "hello ", lastTyped: nil))
+        XCTAssertFalse(SwipeInsertion.needsLeadingSpace(before: "", lastTyped: nil))
+        XCTAssertFalse(SwipeInsertion.needsLeadingSpace(before: "(", lastTyped: nil))
+        XCTAssertTrue(SwipeInsertion.needsLeadingSpace(before: nil, lastTyped: "."))
+        XCTAssertFalse(SwipeInsertion.needsLeadingSpace(before: nil, lastTyped: nil))
+    }
+
+    func testAccents() {
+        XCTAssertTrue(Accents.choices(for: "e").contains("é"))
+        XCTAssertTrue(Accents.choices(for: "E").contains("É"))
+        XCTAssertTrue(Accents.choices(for: "q").isEmpty)
+    }
+
+    func testOrderedQueueWaitsForReservedSlot() {
+        var queue = OrderedQueue<String>()
+        queue.append("a")
+        let slot = queue.reserve()
+        queue.append("c")
+        XCTAssertEqual(queue.takeReady(), ["a"])
+        queue.fill(slot, with: "b")
+        XCTAssertEqual(queue.takeReady(), ["b", "c"])
+        XCTAssertTrue(queue.isEmpty)
+    }
+
+    func testOwnEdits() {
+        var tracker = OwnEditTracker()
+        XCTAssertFalse(tracker.isOwn(at: 1))
+        tracker.noteEdit(at: 1)
+        XCTAssertTrue(tracker.isOwn(at: 1.1))
+        XCTAssertFalse(tracker.isOwn(at: 2))
+    }
+
+    func testHeight() {
+        XCTAssertEqual(KeyboardSizing.height(screen: CGSize(width: 393, height: 852), fraction: 0.4, isPad: false), 340.8, accuracy: 0.1)
+        XCTAssertEqual(KeyboardSizing.height(screen: CGSize(width: 852, height: 393), fraction: 0.25, isPad: false), 160)
+        XCTAssertLessThanOrEqual(KeyboardSizing.height(screen: CGSize(width: 1024, height: 1366), fraction: 0.5, isPad: true), 520)
+    }
+
+    func testPolicyHoldsComeAfterRest() {
+        var typing = TypingSettings()
+        typing.restDelay = 0.6
+        typing.deleteRepeatDelay = 0.3
+        let policy = TouchPolicy(typing)
+        XCTAssertGreaterThan(policy.deleteHoldDelay, policy.restDelay)
+        XCTAssertGreaterThan(policy.accentDelay, policy.restDelay)
+        XCTAssertGreaterThan(policy.cursorDelay, policy.restDelay)
+    }
+
+    func testMovedFar() {
+        XCTAssertTrue(TouchRules.movedFar(from: .zero, to: CGPoint(x: 21, y: 0), keyWidth: 40))
+        XCTAssertFalse(TouchRules.movedFar(from: .zero, to: CGPoint(x: 15, y: 0), keyWidth: 40))
+    }
+
+    func testSpeechParameters() {
+        XCTAssertEqual(SpeechParameters.pitch(Utterance("x", pitch: .low)), 0.7)
+        XCTAssertEqual(SpeechParameters.pitch(Utterance("x")), 1)
+        XCTAssertFalse(SpeechParameters.isAllowed(SpeechSettings(), voiceOverRunning: true))
+        XCTAssertTrue(SpeechParameters.isAllowed(SpeechSettings(), voiceOverRunning: false))
+    }
+
+    func testChoiceFramesStayInside() {
+        let size = CGSize(width: 390, height: 200)
+        for count in 2...9 {
+            let frames = ChoiceLayout.frames(count: count, in: size)
+            XCTAssertEqual(frames.count, count)
+            for frame in frames { XCTAssertTrue(CGRect(origin: .zero, size: size).contains(frame)) }
+        }
+    }
+
+    func testEmojiFavouritesFirst() {
+        let thumbs = EmojiItem(text: "👍", name: "thumbs up", skinTones: ["👍🏻"])
+        let sections = EmojiRules.sections(favourites: ["👍", "🤷‍♂️"],
+                                           categories: [EmojiSection(title: "Hands", icon: "👍", items: [thumbs])])
+        XCTAssertEqual(sections.map(\.title), ["Favourites", "Hands"])
+        XCTAssertEqual(sections[0].items[0].name, "thumbs up")
+        XCTAssertTrue(sections[0].items[0].takesSkinTone)
+        XCTAssertEqual(EmojiRules.sections(favourites: [], categories: []).count, 0)
+    }
+
+    func testSpaceBeforeTypedAfterSwipe() {
+        XCTAssertTrue(SwipeInsertion.needsSpaceBeforeTyped("a", afterSwipe: true))
+        XCTAssertTrue(SwipeInsertion.needsSpaceBeforeTyped("7", afterSwipe: true))
+        XCTAssertFalse(SwipeInsertion.needsSpaceBeforeTyped(".", afterSwipe: true))
+        XCTAssertFalse(SwipeInsertion.needsSpaceBeforeTyped(",", afterSwipe: true))
+        XCTAssertFalse(SwipeInsertion.needsSpaceBeforeTyped("a", afterSwipe: false))
+    }
+
+    func testManualShift() {
+        var shift = ShiftModel()
+        shift.applyAutomatic(true)
+        XCTAssertFalse(shift.isManual)
+        shift.typedLetter()
+        shift.tap(at: 0)
+        XCTAssertTrue(shift.isManual)
+    }
+
+    private let fixes = ["teh": "the", "dont": "don't", "recieve": "receive"]
+
+    private func correct(_ word: String, restored: Set<String> = [], lexicon: LexiconIndex = LexiconIndex(),
+                         isName: Bool = false) -> String? {
+        AutocorrectRules.correction(for: word, restored: restored, lexicon: lexicon, isName: isName) { fixes[$0] }
+    }
+
+    func testAutocorrectKeepsCase() {
+        XCTAssertEqual(correct("teh"), "the")
+        XCTAssertEqual(correct("Teh"), "The")
+        XCTAssertNil(correct("TEH"))
+        XCTAssertEqual(AutocorrectRules.matchCase(typed: "TEH", corrected: "the"), "THE")
+        XCTAssertNil(correct("the"))
+    }
+
+    func testAutocorrectSkips() {
+        XCTAssertNil(correct("teh", restored: ["teh"]))
+        XCTAssertNil(correct("t3h"))
+        XCTAssertNil(correct("NASA"))
+        XCTAssertNil(correct("teh", lexicon: LexiconIndex(entries: ["teh": "teh"])))
+    }
+
+    func testLexiconReplacementWins() {
+        XCTAssertEqual(correct("omw", lexicon: LexiconIndex(entries: ["omw": "On my way!"])), "On my way!")
+    }
+
+    func testNamesOnlyGainApostrophe() {
+        XCTAssertNil(correct("Teh", isName: true))
+        XCTAssertEqual(correct("Dont", isName: true), "Don't")
+        XCTAssertEqual(correct("Dont"), "Don't")
+    }
+
+    func testTriggersAndFields() {
+        for text in [" ", "\n", ".", ",", "?", "!", ";", ":"] { XCTAssertTrue(AutocorrectRules.isTrigger(text)) }
+        XCTAssertFalse(AutocorrectRules.isTrigger("a"))
+        XCTAssertFalse(AutocorrectRules.isTrigger("-"))
+        XCTAssertTrue(AutocorrectRules.allowsField(autocorrectionOff: false, keyboardBlocks: false, isSecure: false))
+        XCTAssertFalse(AutocorrectRules.allowsField(autocorrectionOff: true, keyboardBlocks: false, isSecure: false))
+        XCTAssertFalse(AutocorrectRules.allowsField(autocorrectionOff: false, keyboardBlocks: true, isSecure: false))
+    }
+
+    func testNeighbors() {
+        func frame(_ x: Double, _ row: Double) -> CGRect { CGRect(x: x * 40, y: row * 50, width: 40, height: 50) }
+        let map = NeighborMap.make(frames: ["q": frame(0, 0), "w": frame(1, 0), "e": frame(2, 0), "a": frame(0.5, 1)])
+        XCTAssertTrue(map["q"]?.contains("w") == true)
+        XCTAssertTrue(map["q"]?.contains("a") == true)
+        XCTAssertTrue(map["w"]?.contains("a") == true)
+        XCTAssertFalse(map["q"]?.contains("e") == true)
+    }
+
+    func testEmojiSearchMatching() {
+        XCTAssertTrue(EmojiRules.matches(query: "thu", name: "thumbs up"))
+        XCTAssertTrue(EmojiRules.matches(query: "up thu", name: "thumbs up"))
+        XCTAssertFalse(EmojiRules.matches(query: "umb", name: "thumbs up"))
+        XCTAssertFalse(EmojiRules.matches(query: "thu dow", name: "thumbs up"))
+        XCTAssertFalse(EmojiRules.matches(query: "  ", name: "thumbs up"))
+        XCTAssertTrue(EmojiRules.matches(query: "face tea", name: "face with tears of joy"))
+    }
+
+    func testEmojiSearchResults() {
+        let a = EmojiItem(text: "👍", name: "thumbs up")
+        let b = EmojiItem(text: "👎", name: "thumbs down")
+        let sections = [EmojiSection(title: "A", icon: "👍", items: [a, b]),
+                        EmojiSection(title: "B", icon: "👍", items: [a])]
+        XCTAssertEqual(EmojiRules.results(query: "thumbs", in: sections), [a, b])
+        XCTAssertEqual(EmojiRules.results(query: "down", in: sections), [b])
+        XCTAssertTrue(EmojiRules.results(query: "", in: sections).isEmpty)
+    }
+
+    func testSearchQuery() {
+        var query = SearchQuery()
+        query.space()
+        XCTAssertEqual(query.text, "")
+        query.type("a")
+        query.space()
+        query.space()
+        query.type("b")
+        XCTAssertEqual(query.text, "a b")
+        query.deleteBackward()
+        XCTAssertEqual(query.text, "a ")
+    }
+
+    func testCursorOffsets() {
+        XCTAssertEqual(CursorOffset.value(for: .characterBack, passed: "a", hasContext: true), -1)
+        XCTAssertEqual(CursorOffset.value(for: .wordForward, passed: " hello", hasContext: true), 6)
+        XCTAssertEqual(CursorOffset.value(for: .characterForward, passed: "", hasContext: true), 0)
+        XCTAssertEqual(CursorOffset.value(for: .characterForward, passed: "", hasContext: false), 1)
+        XCTAssertEqual(CursorOffset.value(for: .characterBack, passed: "", hasContext: false), -1)
+        XCTAssertEqual(CursorOffset.value(for: .wordBack, passed: "", hasContext: false), 0)
+        XCTAssertEqual(CursorOffset.value(for: .characterBack, passed: "😀", hasContext: true), -2)
+    }
+
+    func testCursorSpeechFollowsSettings() {
+        var speech = SpeechSettings()
+        speech.speaksWords = false
+        XCTAssertNotNil(CursorSpeech.utterance(for: .characterForward, passed: "a", speech: speech))
+        XCTAssertNil(CursorSpeech.utterance(for: .wordForward, passed: " hello", speech: speech))
+        speech.speaksCharacters = false
+        speech.speaksWords = true
+        XCTAssertNil(CursorSpeech.utterance(for: .characterForward, passed: "a", speech: speech))
+        XCTAssertEqual(CursorSpeech.utterance(for: .wordForward, passed: " hello", speech: speech)?.text, "hello")
+        XCTAssertEqual(CursorSpeech.utterance(for: .characterBack, passed: "", speech: speech)?.text, "start")
+        speech.speaksWords = false
+        XCTAssertNil(CursorSpeech.utterance(for: .characterBack, passed: "", speech: speech))
+        XCTAssertNil(CursorSpeech.slideUtterance(forward: true, passed: "a", speech: speech))
+        XCTAssertEqual(CursorSpeech.slideUtterance(forward: true, passed: "ab", speech: SpeechSettings())?.text, "b")
+        XCTAssertEqual(CursorSpeech.slideUtterance(forward: false, passed: "ab", speech: SpeechSettings())?.text, "a")
+    }
+
+    func testPopupStaysInside() {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 250)
+        let middle = PopupRules.frame(for: CGRect(x: 100, y: 120, width: 36, height: 50), in: bounds)
+        XCTAssertTrue(bounds.contains(middle))
+        XCTAssertLessThan(middle.maxY, 120)
+        let top = CGRect(x: 2, y: 0, width: 36, height: 50)
+        let beside = PopupRules.frame(for: top, in: bounds)
+        XCTAssertTrue(bounds.contains(beside))
+        XCTAssertFalse(beside.intersects(top))
+        let right = PopupRules.frame(for: CGRect(x: 350, y: 0, width: 36, height: 50), in: bounds)
+        XCTAssertTrue(bounds.contains(right))
+        XCTAssertFalse(right.intersects(CGRect(x: 350, y: 0, width: 36, height: 50)))
+    }
+
+    func testSixRowsGetRoom() {
+        let landscape = CGSize(width: 852, height: 393)
+        XCTAssertGreaterThanOrEqual(KeyboardSizing.height(screen: landscape, fraction: 0.25, isPad: false, rows: 6), 224)
+        XCTAssertEqual(KeyboardSizing.height(screen: landscape, fraction: 0.25, isPad: false, rows: 4), 160)
+    }
+
+    func testSearchLayoutHasLettersAndDone() {
+        let ids = Set(SearchLayout.layout.rows.flatMap { $0.map(\.id) })
+        XCTAssertTrue(ids.isSuperset(of: Set("abcdefghijklmnopqrstuvwxyz".map(String.init))))
+        XCTAssertTrue(ids.contains("return") && ids.contains("backspace") && ids.contains("space"))
+    }
+}

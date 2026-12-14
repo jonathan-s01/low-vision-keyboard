@@ -1,0 +1,121 @@
+import KeyboardCore
+import SwiftUI
+
+struct TypingView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let typing = model.settings.typing
+        Form {
+            Section {
+                SettingToggle(title: "Type when I touch a key",
+                              detail: "Keys type as soon as your finger lands, not when it lifts. This turns swipe typing off.",
+                              isOn: model.binding(\.typing.typesOnTouch))
+                SettingToggle(title: "Swipe typing",
+                              detail: typing.typesOnTouch
+                                  ? "Off while typing on touch is on."
+                                  : "Slide through the letters of a word, then lift to type it.",
+                              isOn: Binding(get: { typing.allowsSwipe },
+                                            set: { value in model.edit { $0.typing.swipeTyping = value } }))
+                    .disabled(typing.typesOnTouch)
+                SettingSlider(title: "Swipe trail thickness",
+                              valueText: typing.swipeTrailWidth == 0 ? "Hidden"
+                                  : "\(Int(typing.swipeTrailWidth)) points",
+                              detail: "The line that follows your finger. Set to 0 to hide it.",
+                              value: model.binding(\.typing.swipeTrailWidth), range: 0...20, step: 1)
+                    .disabled(!typing.allowsSwipe)
+                SettingSlider(title: "Rest time before sliding between keys",
+                              valueText: seconds(typing.restDelay),
+                              detail: "Rest your finger this long, then slide to find a key. Moving straight away swipes a word.",
+                              value: model.binding(\.typing.restDelay), range: 0.1...1, step: 0.05)
+                    .disabled(!typing.allowsSwipe)
+                SettingToggle(title: "Delete removes a whole swiped word",
+                              detail: "Applies when you delete straight after a swipe.",
+                              isOn: model.binding(\.typing.deleteRemovesSwipedWord))
+                    .disabled(!typing.allowsSwipe)
+            } header: {
+                Text("How keys type")
+            }
+
+            Section {
+                Picker("Letter layout", selection: model.binding(\.typing.arrangement)) {
+                    ForEach(LetterArrangement.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .frame(minHeight: 44)
+                Text(typing.arrangement == .wide
+                     ? "Six letters per row, in order from A to Z. Keys are much wider."
+                     : "The usual phone layout.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Text("Changing the layout moves keys between rows and columns, so styles you set for a row or column may look different. Check your theme afterwards.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Picker("Letter labels", selection: model.binding(\.typing.labelCase)) {
+                    Text("Always capitals").tag(TypingSettings.LabelCase.alwaysCapitals)
+                    Text("Follow the shift key").tag(TypingSettings.LabelCase.followsShift)
+                }
+                .frame(minHeight: 44)
+                SettingToggle(title: "Fix spelling mistakes",
+                              detail: "Corrects a word when you finish it. Delete straight after a correction brings back what you typed.",
+                              isOn: model.binding(\.typing.autocorrect))
+                SettingToggle(title: "Capital letter at the start of a sentence",
+                              isOn: model.binding(\.typing.automaticCapitals))
+                SettingToggle(title: "Two spaces make a full stop",
+                              isOn: model.binding(\.typing.doubleSpacePeriod))
+            } header: {
+                Text("Letters, capitals and spelling")
+            }
+
+            Section {
+                SettingSlider(title: "Keyboard height",
+                              valueText: "\(Int((typing.heightFraction * 100).rounded())) percent of the screen height",
+                              detail: "Up to about half the screen.",
+                              value: model.binding(\.typing.heightFraction), range: 0.25...0.5, step: 0.01)
+                SettingSlider(title: "Space between keys",
+                              valueText: "\(Int(typing.keySpacing)) points",
+                              value: model.binding(\.typing.keySpacing), range: 0...12, step: 1)
+                SettingSlider(title: "Emoji size",
+                              valueText: "\(Int(typing.emojiSize)) points",
+                              value: model.binding(\.typing.emojiSize), range: 24...80, step: 2)
+                SettingToggle(title: "Show a large copy of the pressed key",
+                              detail: "A big copy of the key appears while you press it.",
+                              isOn: model.binding(\.typing.showsKeyPopup))
+                SettingToggle(title: "Extra row of numbers",
+                              detail: "Adds a number row above the letters.",
+                              isOn: model.binding(\.typing.showsNumberRow))
+                SettingToggle(title: "Large preview strip",
+                              detail: "Shows the current word in large text at the top of the keyboard. Turn it off to save height.",
+                              isOn: model.binding(\.typing.showsPreviewStrip))
+            } header: {
+                Text("Size and layout")
+            }
+
+            Section {
+                SettingSlider(title: "Wait before delete repeats",
+                              valueText: seconds(typing.deleteRepeatDelay),
+                              detail: "How long to hold delete before it starts repeating.",
+                              value: model.binding(\.typing.deleteRepeatDelay), range: 0.2...1.5, step: 0.05)
+                SettingSlider(title: "Time between repeats",
+                              valueText: seconds(typing.deleteRepeatInterval),
+                              detail: "A smaller number deletes faster.",
+                              value: model.binding(\.typing.deleteRepeatInterval), range: 0.03...0.4, step: 0.01)
+            } header: {
+                Text("Delete key")
+            }
+
+            Section {
+                SettingToggle(title: "Key click sounds", needsFullAccess: true,
+                              isOn: model.binding(\.typing.keySounds))
+                SettingToggle(title: "Vibration when you press a key", needsFullAccess: true,
+                              isOn: model.binding(\.typing.haptics))
+            } header: {
+                Text("Feedback")
+            } footer: {
+                Text("Typing always works without Full Access. Sounds and vibration need it. See Setup.")
+            }
+        }
+        .navigationTitle("Typing")
+    }
+
+    private func seconds(_ value: Double) -> String {
+        String(format: "%.2f seconds", value)
+    }
+}

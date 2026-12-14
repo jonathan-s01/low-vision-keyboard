@@ -1,0 +1,171 @@
+import CoreGraphics
+import Foundation
+import KeyboardCore
+
+enum KeyboardSizing {
+    /// The whole keyboard, strip included.
+    /// `rows` is how many key rows the letters page has, so six rows still get room.
+    static func height(screen: CGSize, fraction: Double, isPad: Bool, rows: Int = 4,
+                       stripShown: Bool = true) -> CGFloat {
+        let isLandscape = screen.width > screen.height
+        let share = min(max(fraction, 0.25), 0.5)
+        let wanted = screen.height * share
+        let base: CGFloat = isPad ? (isLandscape ? 220 : 260) : (isLandscape ? 160 : 216)
+        let minimum = rows > 4 ? max(base, CGFloat(rows) * 30 + (stripShown ? 44 : 0)) : base
+        let maximum: CGFloat = min(max(screen.height * 0.5, minimum), isPad ? 520 : 440)
+        return min(max(wanted, minimum), maximum)
+    }
+
+    static func stripHeight(total: CGFloat, shown: Bool) -> CGFloat {
+        shown ? min(max(total * 0.16, 44), 64) : 0
+    }
+
+    /// The bar with back, delete and next keyboard on the emoji and saved text pages.
+    static func barHeight(content: CGFloat) -> CGFloat {
+        min(max(content / 4, 44), 72)
+    }
+}
+
+enum SpeechParameters {
+    static let lowPitch: Float = 0.7
+
+    static func rate(_ settings: SpeechSettings) -> Float { Float(min(max(settings.rate, 0), 1)) }
+    static func volume(_ settings: SpeechSettings) -> Float { Float(min(max(settings.volume, 0), 1)) }
+    static func pitch(_ utterance: Utterance) -> Float { utterance.pitch == .low ? lowPitch : 1 }
+
+    /// Our speech stays quiet while VoiceOver talks, unless the person asked for both.
+    static func isAllowed(_ settings: SpeechSettings, voiceOverRunning: Bool) -> Bool {
+        !voiceOverRunning || settings.speaksWhileVoiceOverRuns
+    }
+}
+
+struct TouchPolicy: Equatable {
+    var allowsSwipe: Bool
+    var typesOnTouch: Bool
+    var restDelay: Double
+    var deleteRepeatDelay: Double
+    var deleteRepeatInterval: Double
+
+    init(_ typing: TypingSettings) {
+        allowsSwipe = typing.allowsSwipe
+        typesOnTouch = typing.typesOnTouch
+        restDelay = max(typing.restDelay, 0.1)
+        deleteRepeatDelay = max(typing.deleteRepeatDelay, 0.1)
+        deleteRepeatInterval = max(typing.deleteRepeatInterval, 0.03)
+    }
+
+    /// Holds start after the rest delay, so resting always means exploring first.
+    var accentDelay: Double { restDelay + 0.5 }
+    var cursorDelay: Double { restDelay + 0.4 }
+    var deleteHoldDelay: Double { max(deleteRepeatDelay, restDelay + 0.1) }
+}
+
+enum TouchRules {
+    /// More than about half a key.
+    static func movedFar(from start: CGPoint, to point: CGPoint, keyWidth: CGFloat) -> Bool {
+        hypot(point.x - start.x, point.y - start.y) > keyWidth * 0.5
+    }
+
+    static func cursorStepWidth(keyWidth: CGFloat) -> CGFloat { max(keyWidth * 0.35, 8) }
+
+    static func isLetter(_ key: Key) -> Bool {
+        if case .character(let text) = key.action, text.count == 1, text.first?.isLetter == true {
+            return true
+        }
+        return false
+    }
+
+    /// A swipe over one key is a tap with a slip.
+    static func isTapLike(visitedLetterKeys: Int) -> Bool { visitedLetterKeys <= 1 }
+}
+
+extension KeyboardGeometry {
+    var letterKeyWidth: CGFloat {
+        keys.first { TouchRules.isLetter($0.key) }?.frame.width ?? 40
+    }
+}
+
+extension ResolvedKeyStyle {
+    /// The look of a key under a finger: text and fill swap.
+    func pressed(over keyboardBackground: RGBAColor) -> ResolvedKeyStyle {
+        var result = self
+        let fill = background.composited(over: keyboardBackground)
+        result.background = text.composited(over: fill)
+        result.text = fill
+        return result
+    }
+}
+
+extension Theme {
+    /// Bold Text makes every label at least bold.
+    func boldened() -> Theme {
+        func bump(_ weight: KeyFontWeight) -> KeyFontWeight {
+            switch weight {
+            case .regular, .medium, .semibold: .bold
+            default: weight
+            }
+        }
+        var copy = self
+        copy.base.fontWeight = bump(base.fontWeight)
+        copy.rules = rules.map {
+            var rule = $0
+            if let weight = rule.style.fontWeight { rule.style.fontWeight = bump(weight) }
+            return rule
+        }
+        return copy
+    }
+
+    /// The style of a key from the standard layouts, for buttons that aren't on the grid.
+    func style(forKeyID id: String) -> ResolvedKeyStyle {
+        for layout in [KeyboardLayout.letters, .numbers] {
+            if let position = layout.position(of: id) {
+                let key = layout.rows[position.row][position.column]
+                return style(for: key, at: position)
+            }
+        }
+        return base
+    }
+}
+
+enum ChoiceLayout {
+    /// Frames for large choices: one row up to four, then two or more rows.
+    static func frames(count: Int, in size: CGSize, spacing: CGFloat = 8) -> [CGRect] {
+        guard count > 0, size.width > 0, size.height > 0 else { return [] }
+        let columns = count <= 4 ? count : min(4, Int((Double(count) / 2).rounded(.up)))
+        let rows = Int((Double(count) / Double(columns)).rounded(.up))
+        let width = (size.width - spacing * CGFloat(columns + 1)) / CGFloat(columns)
+        let height = min((size.height - spacing * CGFloat(rows + 1)) / CGFloat(rows), width * 1.4)
+        let top = (size.height - (height * CGFloat(rows) + spacing * CGFloat(rows - 1))) / 2
+        return (0..<count).map { index in
+            let row = index / columns
+            let column = index % columns
+            let inRow = min(columns, count - row * columns)
+            let rowWidth = width * CGFloat(inRow) + spacing * CGFloat(inRow - 1)
+            let left = (size.width - rowWidth) / 2
+            return CGRect(x: left + CGFloat(column) * (width + spacing),
+                          y: top + CGFloat(row) * (height + spacing), width: width, height: height)
+        }
+    }
+}
+
+/// The small keyboard under the emoji search results.
+enum SearchLayout {
+    static let layout: KeyboardLayout = {
+        func letter(_ character: Character) -> Key {
+            let text = String(character)
+            return Key(id: text, label: text, spokenName: text, action: .character(text),
+                       category: "aeiou".contains(character) ? .vowel : .consonant)
+        }
+        let backspace = Key(id: "backspace", label: "⌫", spokenName: "delete", action: .backspace,
+                            category: .action, width: 1.5)
+        return KeyboardLayout(page: .letters, rows: [
+            "qwertyuiop".map(letter),
+            "asdfghjkl".map(letter),
+            "zxcvbnm".map(letter) + [backspace],
+            [
+                Key(id: "space", label: "space", spokenName: "space", action: .space, category: .space, width: 5),
+                Key(id: "return", label: "done", spokenName: "done", action: .returnKey, category: .action, width: 3),
+            ],
+        ])
+    }()
+}

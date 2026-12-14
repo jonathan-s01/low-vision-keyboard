@@ -1,0 +1,112 @@
+import AVFoundation
+import KeyboardCore
+import UIKit
+
+/// Speaks what SpeechPlanner decides. Any failure means silence.
+///
+/// The audio session stays active for about a second after the last utterance, so other audio
+/// doesn't pump up and down while typing. Utterances are counted per speak() call, so ones
+/// cancelled by a newer call can't end the session early.
+@MainActor
+final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
+    static let linger: TimeInterval = 1
+
+    var settings = SpeechSettings()
+
+    private var synthesizer: AVSpeechSynthesizer?
+    private var currentBatch = 0
+    private var remaining = 0
+    private var batchOf: [ObjectIdentifier: Int] = [:]
+    private var sessionIsActive = false
+    private let lingerTimer = HoldTimer()
+
+    var isBusy: Bool { remaining > 0 }
+
+    /// New speech stops whatever is still being said. `force` ignores VoiceOver and the person's
+    /// speech switches, for commands such as Read all.
+    func speak(_ utterances: [Utterance], force: Bool = false) {
+        let allowed = force || SpeechParameters.isAllowed(settings, voiceOverRunning: UIAccessibility.isVoiceOverRunning)
+        let items = utterances.filter { !$0.text.isEmpty }
+        guard allowed, !items.isEmpty else { return }
+        lingerTimer.cancel()
+        activateSession()
+        let synthesizer = self.synthesizer ?? makeSynthesizer()
+        self.synthesizer = synthesizer
+        synthesizer.stopSpeaking(at: .immediate)
+        currentBatch += 1
+        remaining = items.count
+        batchOf = batchOf.filter { $0.value == currentBatch }
+        for utterance in items {
+            let item = AVSpeechUtterance(string: utterance.text)
+            item.rate = SpeechParameters.rate(settings)
+            item.volume = SpeechParameters.volume(settings)
+            item.pitchMultiplier = SpeechParameters.pitch(utterance)
+            if let identifier = settings.voiceIdentifier, let voice = AVSpeechSynthesisVoice(identifier: identifier) {
+                item.voice = voice
+            }
+            batchOf[ObjectIdentifier(item)] = currentBatch
+            synthesizer.speak(item)
+        }
+    }
+
+    func stopSpeaking() {
+        synthesizer?.stopSpeaking(at: .immediate)
+        remaining = 0
+        scheduleDeactivate()
+    }
+
+    func stop() {
+        synthesizer?.stopSpeaking(at: .immediate)
+        remaining = 0
+        lingerTimer.cancel()
+        deactivateSession()
+    }
+
+    private func makeSynthesizer() -> AVSpeechSynthesizer {
+        let synthesizer = AVSpeechSynthesizer()
+        synthesizer.delegate = self
+        return synthesizer
+    }
+
+    /// A failure here is fine: we still try to speak.
+    private func activateSession() {
+        guard !sessionIsActive else { return }
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            try session.setActive(true)
+            sessionIsActive = true
+        } catch {
+            sessionIsActive = false
+        }
+    }
+
+    private func deactivateSession() {
+        guard sessionIsActive else { return }
+        sessionIsActive = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func scheduleDeactivate() {
+        lingerTimer.once(after: Self.linger) { [weak self] in
+            guard let self, remaining == 0 else { return }
+            deactivateSession()
+        }
+    }
+
+    private func ended(_ id: ObjectIdentifier) {
+        guard let batch = batchOf.removeValue(forKey: id), batch == currentBatch else { return }
+        remaining = max(remaining - 1, 0)
+        if remaining == 0 { scheduleDeactivate() }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in self?.ended(id) }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in self?.ended(id) }
+    }
+}

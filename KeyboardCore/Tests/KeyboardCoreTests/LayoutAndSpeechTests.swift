@@ -20,6 +20,19 @@ private func said(_ utterances: [Utterance]) -> [String] { utterances.map(\.text
     #expect(said(planner.inserted(" ", contextBefore: "hi ")) == ["space"])
 }
 
+@Test func laggingContextDoesNotCutTheSpokenWord() {
+    var planner = SpeechPlanner()
+    for letter in [" ", "c", "a", "t"] { _ = planner.inserted(letter, contextBefore: "") }
+    #expect(said(planner.inserted(" ", contextBefore: " ca")) == ["cat"])
+}
+
+@Test func wideLayoutHasEveryLetterOnce() {
+    let letters = KeyboardLayout.wideLetters.rows.flatMap { $0 }.map(\.id).filter { $0.count == 1 && $0.first!.isLetter }
+    #expect(letters.joined() == "abcdefghijklmnopqrstuvwxyz")
+    #expect(KeyboardLayout.layout(for: .letters, arrangement: .wide) == .wideLetters)
+    #expect(KeyboardLayout.layout(for: .numbers, arrangement: .wide) == .numbers)
+}
+
 @Test func speaksCapitalsLikeVoiceOver() {
     var planner = SpeechPlanner()
     #expect(said(planner.inserted("H", contextBefore: "")) == ["cap H"])

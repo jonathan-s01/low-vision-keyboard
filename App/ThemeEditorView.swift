@@ -1,0 +1,80 @@
+import KeyboardCore
+import SwiftUI
+
+struct ThemeEditorView: View {
+    let themeID: UUID
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var session = EditorSession()
+
+    var body: some View {
+        if let theme = model.theme(themeID) {
+            editor(theme)
+        } else {
+            Text("This theme was deleted.")
+                .padding()
+                .onAppear { dismiss() }
+        }
+    }
+
+    private func editor(_ theme: Theme) -> some View {
+        let typing = model.settings.typing
+        let context = KeyContext(typing)
+        return GeometryReader { proxy in
+            VStack(spacing: 0) {
+                pinnedPreview(theme, typing: typing, context: context, height: proxy.size.height, width: proxy.size.width)
+                Form {
+                    ChooseKeysSection(session: session, context: context)
+                    if let selector = session.selector {
+                        GroupStyleSection(theme: theme, selector: selector,
+                                          context: context)
+                    }
+                    ReadabilitySection(theme: theme, context: context)
+                    KeyboardBackgroundSection(theme: theme)
+                    ChangesSection(theme: theme)
+                }
+            }
+        }
+        .navigationTitle(theme.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { model.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                    .disabled(!model.canUndo)
+                Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
+                    .disabled(!model.canRedo)
+                EditButton()
+            }
+        }
+        .onAppear { model.openEditor(for: themeID) }
+    }
+
+    /// The preview stays at about a third of the height, so there is always room to scroll.
+    private func pinnedPreview(_ theme: Theme, typing: TypingSettings, context: KeyContext, height: Double, width: Double) -> some View {
+        let previewHeight = max(96, min(height * 0.3, width * 0.5))
+        let layout = KeyCatalog.layout(page: session.page, context: context) ?? .letters
+        return VStack(spacing: 8) {
+            pagePicker
+            KeyPreview(theme: theme, layout: layout, spacing: typing.keySpacing,
+                       showsNumberRow: typing.showsNumberRow, labelCase: typing.labelCase,
+                       selectedIDs: session.selectedIDs(on: session.page, context: context),
+                       onToggle: { session.toggle($0, context: context) })
+                .frame(height: previewHeight)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    @ViewBuilder private var pagePicker: some View {
+        let picker = Picker("Page", selection: $session.page) {
+            ForEach(KeyCatalog.pages, id: \.self) { Text($0.displayName).tag($0) }
+        }
+        if typeSize.isAccessibilitySize {
+            picker.pickerStyle(.menu)
+        } else {
+            picker.pickerStyle(.segmented)
+        }
+    }
+}

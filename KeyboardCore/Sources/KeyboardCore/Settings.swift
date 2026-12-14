@@ -57,6 +57,7 @@ public struct FavoriteEmoji: Codable, Hashable, Sendable {
 public struct TypingSettings: Codable, Hashable, Sendable {
     public enum LabelCase: String, Codable, Hashable, Sendable { case alwaysCapitals, followsShift }
 
+    public var arrangement = LetterArrangement.qwerty
     public var labelCase = LabelCase.alwaysCapitals
     public var typesOnTouch = false
     public var swipeTyping = true
@@ -66,9 +67,11 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var deleteRemovesSwipedWord = true
     public var automaticCapitals = true
     public var doubleSpacePeriod = true
-    public var autocorrect = false
+    public var autocorrect = true
     public var showsNumberRow = false
     public var showsPreviewStrip = true
+    /// A large copy of the pressed key, drawn above the finger.
+    public var showsKeyPopup = true
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
     public var keySpacing = 4.0
@@ -88,6 +91,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
 public struct KeyboardSettings: Codable, Hashable, Sendable {
     public var themes: [Theme]
     public var activeThemeID: UUID
+    /// Used when the device is in dark mode. Nil uses the active theme all the time.
+    public var darkThemeID: UUID?
     public var typing: TypingSettings
     public var speech: SpeechSettings
     public var favoriteEmoji: FavoriteEmoji
@@ -107,6 +112,25 @@ public struct KeyboardSettings: Codable, Hashable, Sendable {
 
     public var activeTheme: Theme {
         themes.first { $0.id == activeThemeID } ?? themes.first ?? Theme.starters[0]
+    }
+
+    public func theme(isDark: Bool) -> Theme {
+        guard isDark, let darkThemeID else { return activeTheme }
+        return themes.first { $0.id == darkThemeID } ?? activeTheme
+    }
+
+    /// Reads saved settings. Anything a newer version added gets its standard value, so an
+    /// update never throws away older settings.
+    public static func decoded(from data: Data) throws -> KeyboardSettings {
+        let standard = try JSONSerialization.jsonObject(with: JSONEncoder().encode(KeyboardSettings()))
+        let saved = try JSONSerialization.jsonObject(with: data)
+        let merged = try JSONSerialization.data(withJSONObject: merge(saved, over: standard))
+        return try JSONDecoder().decode(KeyboardSettings.self, from: merged)
+    }
+
+    private static func merge(_ saved: Any, over standard: Any) -> Any {
+        guard let saved = saved as? [String: Any], let standard = standard as? [String: Any] else { return saved }
+        return standard.merging(saved) { merge($1, over: $0) }
     }
 }
 
@@ -128,7 +152,7 @@ public struct SettingsStore: Sendable {
     /// Nil when nothing has been saved yet. Throws when a saved file can't be read.
     public func load() throws -> KeyboardSettings? {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        return try JSONDecoder().decode(KeyboardSettings.self, from: Data(contentsOf: fileURL))
+        return try KeyboardSettings.decoded(from: Data(contentsOf: fileURL))
     }
 
     public func save(_ settings: KeyboardSettings) throws {
