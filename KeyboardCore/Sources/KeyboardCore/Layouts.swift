@@ -24,13 +24,13 @@ extension KeyboardLayout {
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 
-    /// The emoji page draws its own grid, so it has no layout here.
+    /// The emoji and saved text pages draw their own grids, so they have no layout here.
     public static func layout(for page: KeyboardPage) -> KeyboardLayout? {
         switch page {
         case .letters: letters
         case .numbers: numbers
         case .symbols: symbols
-        case .emoji: nil
+        case .emoji, .savedText: nil
         }
     }
 
@@ -65,8 +65,9 @@ extension KeyboardLayout {
             Key(id: "nextKeyboard", label: "🌐", spokenName: "next keyboard",
                 action: .nextKeyboard, category: .action, width: 1.2),
             pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.2),
+            pageKey(.savedText, label: "★", spoken: "saved text", width: 1.2),
             Key(id: "space", label: "space", spokenName: "space", action: .space,
-                category: .space, width: 4.1),
+                category: .space, width: 2.9),
             Key(id: "return", label: "return", spokenName: "return", action: .returnKey,
                 category: .action, width: 2),
         ]

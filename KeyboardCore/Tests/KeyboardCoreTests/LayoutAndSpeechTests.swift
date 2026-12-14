@@ -10,46 +10,68 @@ import Testing
     }
 }
 
+private func said(_ utterances: [Utterance]) -> [String] { utterances.map(\.text) }
+
 @Test func speaksEachLetterThenTheWord() {
     var planner = SpeechPlanner()
-    #expect(planner.inserted("h", contextBefore: "") == "h")
-    #expect(planner.inserted("i", contextBefore: "h") == "i")
-    #expect(planner.inserted(" ", contextBefore: "hi") == "hi")
-    #expect(planner.inserted(" ", contextBefore: "hi ") == "space")
+    #expect(said(planner.inserted("h", contextBefore: "")) == ["h"])
+    #expect(said(planner.inserted("i", contextBefore: "h")) == ["i"])
+    #expect(said(planner.inserted(" ", contextBefore: "hi")) == ["hi"])
+    #expect(said(planner.inserted(" ", contextBefore: "hi ")) == ["space"])
+}
+
+@Test func speaksCapitalsLikeVoiceOver() {
+    var planner = SpeechPlanner()
+    #expect(said(planner.inserted("H", contextBefore: "")) == ["cap H"])
+    #expect(planner.deletedBackward(contextBefore: "H") == [Utterance("cap H", pitch: .low)])
 }
 
 @Test func speaksWordAndPunctuation() {
     var planner = SpeechPlanner()
-    #expect(planner.inserted("!", contextBefore: "say don't") == "don't, exclamation mark")
+    #expect(said(planner.inserted("!", contextBefore: "say don't")) == ["don't", "exclamation mark"])
 }
 
-@Test func deletingSpeaksTheRemainingWord() {
+@Test func deletingSpeaksOnlyTheCharacterInALowPitch() {
     var planner = SpeechPlanner()
-    #expect(planner.deletedBackward(contextBefore: "say hello") == "o, hell")
-    #expect(planner.deletedBackward(contextBefore: "a") == "a")
-    #expect(planner.deletedBackward(contextBefore: "") == nil)
+    #expect(planner.deletedBackward(contextBefore: "say hello") == [Utterance("o", pitch: .low)])
+    #expect(planner.deletedBackward(contextBefore: "") == [])
+}
+
+@Test func remainingWordIsOptional() {
+    var planner = SpeechPlanner()
+    planner.settings.speaksRemainingWord = true
+    #expect(planner.deletedBackward(contextBefore: "say hello")
+        == [Utterance("o", pitch: .low), Utterance("hell")])
+    #expect(planner.deletedBackward(contextBefore: "a") == [Utterance("a", pitch: .low)])
+}
+
+@Test func swipedWordsAndItemsAreSpokenOnce() {
+    var planner = SpeechPlanner()
+    #expect(planner.insertedWord("hello") == [Utterance("hello")])
+    #expect(planner.deletedWord("hello") == [Utterance("hello", pitch: .low)])
+    #expect(planner.typedBuffer.isEmpty)
+    #expect(planner.insertedItem("me@example.com", name: "home email") == [Utterance("home email")])
 }
 
 @Test func hiddenTextFallsBackToWhatWasTyped() {
     var planner = SpeechPlanner()
-    _ = planner.inserted("c", contextBefore: nil)
-    _ = planner.inserted("a", contextBefore: nil)
-    _ = planner.inserted("t", contextBefore: nil)
-    #expect(planner.deletedBackward(contextBefore: nil) == "t, ca")
+    for letter in ["c", "a", "t"] { _ = planner.inserted(letter, contextBefore: nil) }
+    #expect(said(planner.deletedBackward(contextBefore: nil)) == ["t"])
+    #expect(said(planner.inserted(" ", contextBefore: nil)) == ["ca"])
     planner.reset()
-    #expect(planner.deletedBackward(contextBefore: nil) == nil)
+    #expect(planner.deletedBackward(contextBefore: nil) == [])
 }
 
 @Test func eachSpeechSettingCanBeTurnedOff() {
-    var settings = SpeechSettings()
-    settings.speaksCharacters = false
-    settings.speaksDeletedCharacters = false
-    var planner = SpeechPlanner(settings: settings)
-    #expect(planner.inserted("a", contextBefore: "") == nil)
-    #expect(planner.inserted(" ", contextBefore: "cat") == "cat")
-    #expect(planner.deletedBackward(contextBefore: "cat") == "ca")
+    var planner = SpeechPlanner()
+    planner.settings.speaksCharacters = false
+    planner.settings.speaksDeletedCharacters = false
+    planner.settings.speaksInsertedItems = false
+    #expect(planner.inserted("a", contextBefore: "") == [])
+    #expect(said(planner.inserted(" ", contextBefore: "cat")) == ["cat"])
+    #expect(planner.deletedBackward(contextBefore: "cat") == [])
+    #expect(planner.insertedItem("😀", name: "grinning face") == [])
     planner.settings.speaksWords = false
-    planner.settings.speaksRemainingWord = false
-    #expect(planner.inserted(" ", contextBefore: "cat") == nil)
-    #expect(planner.deletedBackward(contextBefore: "cat") == nil)
+    #expect(planner.inserted(" ", contextBefore: "cat") == [])
+    #expect(planner.insertedWord("cat") == [])
 }

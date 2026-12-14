@@ -3,15 +3,31 @@ import Foundation
 public struct SpeechSettings: Codable, Hashable, Sendable {
     public var speaksCharacters = true
     public var speaksWords = true
-    /// Says the character that was just removed.
+    /// Says the character that was just removed, in a lower pitch.
     public var speaksDeletedCharacters = true
     /// Says what is left of the word after a delete.
-    public var speaksRemainingWord = true
+    public var speaksRemainingWord = false
+    /// Covers emoji and saved text.
+    public var speaksInsertedItems = true
     /// From 0 to 1. 0.5 is the normal rate.
     public var rate = 0.5
+    public var volume = 1.0
     public var voiceIdentifier: String?
+    public var speaksWhileVoiceOverRuns = false
 
     public init() {}
+}
+
+/// One piece of speech. Deleted text uses a lower pitch, as VoiceOver does.
+public struct Utterance: Hashable, Sendable {
+    public enum Pitch: Hashable, Sendable { case normal, low }
+    public let text: String
+    public let pitch: Pitch
+
+    public init(_ text: String, pitch: Pitch = .normal) {
+        self.text = text
+        self.pitch = pitch
+    }
 }
 
 /// Decides what to say. It never talks to iOS, so every rule can be tested.
@@ -32,41 +48,59 @@ public struct SpeechPlanner: Sendable {
         typedBuffer = ""
     }
 
-    /// `contextBefore` is from before the insertion.
-    public mutating func inserted(_ text: String, contextBefore: String?) -> String? {
+    /// For one typed character. `contextBefore` is from before the insertion.
+    public mutating func inserted(_ text: String, contextBefore: String?) -> [Utterance] {
         let before = contextBefore ?? typedBuffer
         typedBuffer += text
         if text.allSatisfy(Self.isWordCharacter) {
-            return settings.speaksCharacters ? CharacterNames.spokenName(for: text) : nil
+            return settings.speaksCharacters ? [Utterance(CharacterNames.spokenName(for: text))] : []
         }
         let word = Self.trailingWord(in: before)
-        var parts: [String] = []
-        if settings.speaksWords, !word.isEmpty { parts.append(word) }
+        var result: [Utterance] = []
+        if settings.speaksWords, !word.isEmpty { result.append(Utterance(word)) }
         // Saying "space" after every word is noise, so the finished word replaces it.
         let isBlank = text.allSatisfy(\.isWhitespace)
-        if settings.speaksCharacters, !(isBlank && !parts.isEmpty) {
-            parts.append(CharacterNames.spokenName(for: text))
+        if settings.speaksCharacters, !(isBlank && !result.isEmpty) {
+            result.append(Utterance(CharacterNames.spokenName(for: text)))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        return result
+    }
+
+    /// For a whole word from a swipe or a correction.
+    public mutating func insertedWord(_ word: String) -> [Utterance] {
+        typedBuffer += word
+        return settings.speaksWords ? [Utterance(word)] : []
+    }
+
+    /// For emoji and saved text. `name` is spoken, not the text itself.
+    public mutating func insertedItem(_ text: String, name: String) -> [Utterance] {
+        typedBuffer += text
+        return settings.speaksInsertedItems ? [Utterance(name)] : []
     }
 
     /// `contextBefore` is from before the deletion.
-    public mutating func deletedBackward(contextBefore: String?) -> String? {
+    public mutating func deletedBackward(contextBefore: String?) -> [Utterance] {
         let before = contextBefore ?? typedBuffer
         if !typedBuffer.isEmpty { typedBuffer.removeLast() }
-        guard let removed = before.last else { return nil }
-        var parts: [String] = []
+        guard let removed = before.last else { return [] }
+        var result: [Utterance] = []
         if settings.speaksDeletedCharacters {
-            parts.append(CharacterNames.spokenName(for: String(removed)))
+            result.append(Utterance(CharacterNames.spokenName(for: String(removed)), pitch: .low))
         }
         if settings.speaksRemainingWord {
             let word = Self.trailingWord(in: String(before.dropLast()))
-            if !word.isEmpty { parts.append(word) }
+            if !word.isEmpty { result.append(Utterance(word)) }
         }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        return result
     }
 
-    static func trailingWord(in text: String) -> String {
+    /// For removing a swiped word in one go.
+    public mutating func deletedWord(_ word: String) -> [Utterance] {
+        typedBuffer.removeLast(min(word.count, typedBuffer.count))
+        return settings.speaksDeletedCharacters ? [Utterance(word, pitch: .low)] : []
+    }
+
+    public static func trailingWord(in text: String) -> String {
         String(text.reversed().prefix(while: isWordCharacter).reversed())
     }
 

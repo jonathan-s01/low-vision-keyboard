@@ -11,7 +11,7 @@ public enum KeyAction: Codable, Hashable, Sendable {
 }
 
 public enum KeyboardPage: String, Codable, Hashable, Sendable, CaseIterable {
-    case letters, numbers, symbols, emoji
+    case letters, numbers, symbols, emoji, savedText
 }
 
 /// Groups a person can style in one step.

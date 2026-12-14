@@ -1,9 +1,11 @@
 import Foundation
 
 public enum CharacterNames {
-    /// What to say for one typed character. Returns the text unchanged when it has no special name.
+    /// What to say for one typed character. Capitals become "cap A", as VoiceOver says them.
     public static func spokenName(for text: String) -> String {
-        names[text] ?? text
+        if let name = names[text] { return name }
+        if text.count == 1, let character = text.first, character.isUppercase { return "cap \(text)" }
+        return text
     }
 
     private static let names: [String: String] = [
