@@ -1,10 +1,12 @@
 # Keyboard spec
 
-Draft 1, 2026-12-14. Items marked **Open** depend on Jonathan's answers. The default listed is what gets built if there is no answer.
+Draft 2, 2026-12-14. Updated with Jonathan's answers.
+
+Test devices: iPhone 15 Pro Max and an iPad. Jonathan uses VoiceOver, Zoom and Larger Text, so the keyboard has to work with all three. There is no paid Apple Developer account for now.
 
 ## Goal
 
-An iPhone keyboard that someone with low vision can read, aim at and check without zooming in. Every visual part can be changed, and changing many keys takes a few taps.
+An iPhone and iPad keyboard that someone with low vision can read, aim at and check without zooming in. Every visual part can be changed, and changing many keys takes a few taps.
 
 ## Limits set by iOS
 
@@ -44,8 +46,9 @@ Each key can have its own:
 
 The whole keyboard has a background, a height, and a gap size between keys.
 
-- **Open:** background types. Default: solid colour and gradient first. Photos come later, shrunk to fit the memory limit.
-- **Open:** letter labels. Default: they show capitals only when shift is on.
+- Background: solid colour or gradient first. Photos come later, shrunk to fit the memory limit.
+- Letter labels: always capitals by default, with a switch to make them follow shift. With labels always in capitals, the shift key itself must clearly show whether shift is on.
+- Every colour is free to choose, with a full picker and hex codes. Starting themes are only starting points.
 
 ## 2. Smart styling
 
@@ -76,16 +79,31 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 ## 4. Typing
 
 - Letters, numbers and symbols pages, shift, caps lock, space, return, delete with repeat.
-- A key types when the finger lifts, and sliding to another key before lifting corrects a miss. **Open:** type on touch instead.
+- A key types when the finger lifts. Typing on touch is an option, but it turns swipe typing off.
+- Resting on a key briefly and then sliding lets the finger find another key before lifting. Moving straight away starts a swipe instead.
 - Automatic capitals and double space for a period, both optional.
 - Holding a letter shows accents as large choices inside the keyboard.
 - Holding space and sliding moves the cursor.
 - Adjustable delete repeat delay and hold time.
 - The return key's label follows the text field, such as "search" or "send".
 - A next keyboard key appears whenever iOS asks for one.
-- **Open:** suggestions and autocorrect. Default: in the second release, as up to three large words that can be spoken.
-- **Open:** a wide-key layout. Default: QWERTY first, then an optional layout with six keys per row, about 65 points wide each.
-- Not planned: swipe typing.
+- Autocorrect is optional and runs when a word is finished. Delete straight after a correction brings back what was typed. It uses a free component if one fits.
+- No running suggestions while typing. Jonathan doesn't need them.
+- Height is adjustable up to about half the screen. An extra number row is optional and off by default.
+- QWERTY first. An optional layout with six keys per row, about 65 points wide each, comes later.
+
+### Swipe typing
+
+This is essential, because Jonathan uses it constantly. It is in the first release.
+
+- Slide through the letters of a word and lift to type it. A space is added before the next word automatically.
+- The finger's trail is drawn in a theme colour with adjustable thickness, or hidden.
+- The finished word is spoken.
+- Up to three other likely words appear in the preview strip in large text after a swipe. Tapping one swaps the word.
+- Delete straight after a swipe removes the whole word. This can be turned off.
+- Works with any theme, height and screen size, in portrait and landscape.
+- VoiceOver normally takes over touches. An optional direct touch mode hands them to the keyboard so swiping can work while VoiceOver is on. This needs testing on a real phone.
+- Decoding happens on the device, and swipes are never saved.
 
 ## 5. Large preview strip
 
@@ -95,16 +113,17 @@ An optional strip at the top of the keyboard. It shows the current word in large
 
 Each item has its own switch:
 
-- characters as they are typed
-- each word when it is finished
-- the character that was deleted
-- what remains of the word after a delete
-- emoji names
+- characters as they are typed: on
+- each word when it is finished with a space, punctuation or a swipe: on
+- the character that was deleted, in a lower pitch: on
+- what remains of the word after each delete: off, available as an option
+- names of emoji and saved text: on
 
-Rules:
+Rules, following VoiceOver's habits:
 
+- Capital letters are spoken as "cap A".
 - Finishing a word with space says only the word. Finishing it with punctuation says the word, then the punctuation.
-- Deleting "o" from "hello" says "o, hell".
+- Deleting "o" from "hello" says "o" in a lower pitch. With the extra option on, "hell" follows in the normal pitch.
 - New speech interrupts old speech, so it never falls behind fast typing.
 - When an app hides its text, the keyboard uses its own record of what was typed since the cursor last moved. If that record is empty, it says nothing rather than guess.
 - Voice, speed and volume can be changed. Other audio gets quieter while speaking and returns afterward.
@@ -113,21 +132,29 @@ Rules:
 ## 7. Emoji
 
 - Its own page, with large emoji and an adjustable size.
-- Categories, recents, skin tones and search by name.
+- A block of 10 favourites comes first. Jonathan picks the emoji and their order in the app, and the block never rearranges itself. This replaces recents.
+- Categories first, then skin tones and search by name.
 - Speaks the emoji name when speech is on.
 - Uses the phone's own emoji font, with no image files, to save memory.
 
-Recents need the keyboard to save data, so without Full Access they last only until the keyboard closes.
+## 8. Saved text
 
-## 8. Feedback
+A page of large buttons that each type a saved piece of text, such as an email address, postal address or phone number.
+
+- Each one has a short name, the text it types, and an optional emoji. They are added and ordered in the app.
+- Opens from its own key. The name is spoken when speech is on.
+- Buttons use the theme's colours.
+- Not meant for passwords, because the text is stored without extra protection. The app says so.
+
+## 9. Feedback
 
 Optional click sounds and vibration, with a different feel for letters, space, delete and return. Both are treated as needing Full Access.
 
-## 9. Dictation
+## 10. Dictation
 
 The keyboard leaves Apple's button alone. Where a phone doesn't show one, the next keyboard key is the quickest route to it, and the setup guide explains that.
 
-## 10. The app itself
+## 11. The app itself
 
 - Follows Larger Text, Bold Text, Increase Contrast, Reduce Motion and dark mode.
 - Every control works with VoiceOver and Voice Control, has a target of at least 44 by 44 points, and never relies on colour alone.
@@ -137,16 +164,18 @@ The keyboard leaves Apple's button alone. Where a phone doesn't show one, the ne
 ## Release plan
 
 1. **Phone test.** A bare keyboard that checks speech, shared settings, readable text, dictation and memory on a real iPhone. The results can change this spec.
-2. **First release.** Typing, per-key and bulk styling, starting themes, contrast help, speech, preview strip and basic emoji.
-3. **Second release.** Suggestions and autocorrect, wide-key layout, emoji search, automatic light and dark themes, theme files.
-4. **Later.** Photo backgrounds, iPad layout, other languages, App Store.
+2. **First release.** iPhone and iPad typing, swipe typing, per-key and bulk styling, starting themes, contrast help, speech, preview strip, emoji with the 10 favourites, and saved text.
+3. **Second release.** Autocorrect, wide-key layout, emoji search, automatic light and dark themes, theme files.
+4. **Later.** Photo backgrounds, other languages, App Store.
+
+The simulator can be used until a real phone is set up, so building starts alongside the phone test instead of waiting for it.
 
 ## Who builds what
 
 | Work | Builder | Check |
 |---|---|---|
 | Contrast maths, key groups, emoji data, theme files | Local model | Tests written first, then Claude reviews the change |
-| Keyboard, speech and app screens | Sonnet subagents | Simulator tests and screenshots |
+| Keyboard, swipe typing, speech and app screens | Sonnet subagents | Simulator tests and screenshots |
 | Design, integration, privacy and final review | Claude | Full test run, then Jonathan on a real phone |
 
 KeyboardKit is not used. It is now closed source, and its emoji and theme features are paid.
@@ -159,3 +188,4 @@ KeyboardKit is not used. It is now closed source, and its emoji and theme featur
 - Every starting theme has at least 7:1 text contrast on every key.
 - Ten minutes of typing and emoji browsing on a real iPhone never makes iOS close the keyboard.
 - VoiceOver can read and type with every key.
+- Swiped common words are right most of the time. The target is set once a public set of swipe recordings has been used for a first measurement.
