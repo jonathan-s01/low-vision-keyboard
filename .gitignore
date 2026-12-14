@@ -4,3 +4,7 @@ DerivedData/
 build/
 .build/
 *.xcuserstate
+*.xcodeproj/
+App/Info.plist
+Keyboard/Info.plist
+*.entitlements

@@ -1,0 +1,70 @@
+name: AccessibleKeyboard
+options:
+  bundleIdPrefix: com.jonathansieswerda
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  KeyboardCore:
+    path: KeyboardCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  AccessibleKeyboard:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - target: Keyboard
+      - package: KeyboardCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathansieswerda.accessiblekeyboard
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Accessible Keyboard
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: &orientations
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.jonathansieswerda.accessiblekeyboard]
+  Keyboard:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard]
+    dependencies:
+      - package: KeyboardCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathansieswerda.accessiblekeyboard.keyboard
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Accessible Keyboard
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrefersRightToLeft: false
+            PrimaryLanguage: en
+            RequestsOpenAccess: true
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.jonathansieswerda.accessiblekeyboard]
