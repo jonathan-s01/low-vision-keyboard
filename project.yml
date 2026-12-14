@@ -13,6 +13,10 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
+    # Set this in your shell before running xcodegen, or choose a team in Xcode.
+    DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+    # Lets automatic signing create the shared settings group.
+    REGISTER_APP_GROUPS: YES
 targets:
   AccessibleKeyboard:
     type: application
