@@ -2,7 +2,7 @@
 
 A fully customizable visual keyboard for iPhone that makes typing easier with low vision. The name is a working title.
 
-Status: planning. No app code yet.
+Status: spec in review. See the [keyboard spec](notes/spec.md).
 
 ## What it should do
 
@@ -25,7 +25,7 @@ Status: planning. No app code yet.
 **More accessibility features**
 - Other helpful ideas, to be proposed and chosen
 
-What iOS actually allows is still being checked. Findings will go in `notes/`.
+What iOS allows is covered in the [research notes](notes/research-ios-limits.md).
 
 ## Contents
 
