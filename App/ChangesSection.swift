@@ -23,7 +23,7 @@ struct ChangesSection: View {
         } header: {
             Text("Changes")
         } footer: {
-            Text("Later changes win over earlier ones. Use the buttons to reorder, or tap Edit at the top and drag.")
+            Text("Later changes win over earlier ones. Use the buttons to reorder or delete them.")
         }
     }
 

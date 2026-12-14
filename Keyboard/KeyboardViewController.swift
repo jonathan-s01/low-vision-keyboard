@@ -400,11 +400,16 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private func requestLexiconOnce() {
         guard !lexiconRequested else { return }
         lexiconRequested = true
-        requestSupplementaryLexicon { [weak self] lexicon in
-            var entries: [String: String] = [:]
-            for entry in lexicon.entries { entries[entry.userInput.lowercased()] = entry.documentText }
-            let index = LexiconIndex(entries: entries)
-            Task { @MainActor in self?.text.lexicon = index }
+        // iOS may answer on a background thread. Without @Sendable this closure counts as
+        // main-thread code, and Swift stops the keyboard.
+        requestSupplementaryLexicon { @Sendable [weak self] lexicon in
+            // Safe to hand over: nothing else uses this read-only reply.
+            nonisolated(unsafe) let reply = lexicon
+            Task { @MainActor in
+                var entries: [String: String] = [:]
+                for entry in reply.entries { entries[entry.userInput.lowercased()] = entry.documentText }
+                self?.text.lexicon = LexiconIndex(entries: entries)
+            }
         }
     }
 

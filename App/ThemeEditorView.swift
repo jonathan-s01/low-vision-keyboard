@@ -25,6 +25,9 @@ struct ThemeEditorView: View {
             VStack(spacing: 0) {
                 pinnedPreview(theme, typing: typing, context: context, height: proxy.size.height, width: proxy.size.width)
                 Form {
+                    Section {
+                        Label("Changes save by themselves. Use Undo to take one back.", systemImage: "checkmark.circle")
+                    }
                     ChooseKeysSection(session: session, context: context)
                     if let selector = session.selector {
                         GroupStyleSection(theme: theme, selector: selector,
@@ -44,7 +47,11 @@ struct ThemeEditorView: View {
                     .disabled(!model.canUndo)
                 Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
                     .disabled(!model.canRedo)
-                EditButton()
+                Button("Done") {
+                    model.saveNow()
+                    dismiss()
+                }
+                .accessibilityHint("Goes back. Changes are already saved.")
             }
         }
         .onAppear { model.openEditor(for: themeID) }
