@@ -1,0 +1,74 @@
+import Foundation
+
+extension KeyboardLayout {
+    public static let letters = KeyboardLayout(page: .letters, rows: [
+        "qwertyuiop".map(letter),
+        "asdfghjkl".map(letter),
+        [shift] + "zxcvbnm".map(letter) + [backspace],
+        bottomRow(switchTo: .numbers, label: "123", spoken: "numbers"),
+    ])
+
+    public static let numbers = KeyboardLayout(page: .numbers, rows: [
+        "1234567890".map(symbol),
+        "-/:;()$&@\"".map(symbol),
+        [pageKey(.symbols, label: "#+=", spoken: "more symbols", width: 1.5)]
+            + ".,?!'".map(symbol) + [backspace],
+        bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
+    ])
+
+    public static let symbols = KeyboardLayout(page: .symbols, rows: [
+        "[]{}#%^*+=".map(symbol),
+        "_\\|~<>€£¥•".map(symbol),
+        [pageKey(.numbers, label: "123", spoken: "numbers", width: 1.5)]
+            + ".,?!'".map(symbol) + [backspace],
+        bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
+    ])
+
+    /// The emoji page draws its own grid, so it has no layout here.
+    public static func layout(for page: KeyboardPage) -> KeyboardLayout? {
+        switch page {
+        case .letters: letters
+        case .numbers: numbers
+        case .symbols: symbols
+        case .emoji: nil
+        }
+    }
+
+    private static let shift = Key(id: "shift", label: "⇧", spokenName: "shift",
+                                   action: .shift, category: .action, width: 1.5)
+    private static let backspace = Key(id: "backspace", label: "⌫", spokenName: "delete",
+                                       action: .backspace, category: .action, width: 1.5)
+
+    private static func letter(_ character: Character) -> Key {
+        let text = String(character)
+        return Key(id: text, label: text, spokenName: text, action: .character(text),
+                   category: "aeiou".contains(character) ? .vowel : .consonant)
+    }
+
+    private static func symbol(_ character: Character) -> Key {
+        let text = String(character)
+        return Key(id: text, label: text, spokenName: CharacterNames.spokenName(for: text),
+                   action: .character(text),
+                   category: character.isNumber ? .number : .punctuation)
+    }
+
+    private static func pageKey(_ page: KeyboardPage, label: String, spoken: String,
+                                width: Double) -> Key {
+        Key(id: "page.\(page.rawValue)", label: label, spokenName: spoken,
+            action: .page(page), category: .action, width: width)
+    }
+
+    private static func bottomRow(switchTo page: KeyboardPage, label: String,
+                                  spoken: String) -> [Key] {
+        [
+            pageKey(page, label: label, spoken: spoken, width: 1.5),
+            Key(id: "nextKeyboard", label: "🌐", spokenName: "next keyboard",
+                action: .nextKeyboard, category: .action, width: 1.2),
+            pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.2),
+            Key(id: "space", label: "space", spokenName: "space", action: .space,
+                category: .space, width: 4.1),
+            Key(id: "return", label: "return", spokenName: "return", action: .returnKey,
+                category: .action, width: 2),
+        ]
+    }
+}
