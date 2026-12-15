@@ -112,7 +112,9 @@ final class TouchController {
             case .exploring:
                 updateKey(session, at: point, announce: true)
             case .swiping:
-                session.points.append(point)
+                // iOS samples touches faster than it reports them. The extra points give a truer path.
+                let samples = event?.coalescedTouches(for: touch)?.map { $0.location(in: view) } ?? []
+                session.points.append(contentsOf: samples.isEmpty ? [point] : samples)
                 if let key = geometry.key(at: point), TouchRules.isLetter(key.key) {
                     session.visitedLetters.insert(key.key.id)
                 }
