@@ -252,6 +252,7 @@ enum CursorOffset {
     /// Without any context, only the plain arrows move, by one.
     static func value(for move: CursorMove, passed: String, hasContext: Bool) -> Int {
         let forward = move == .characterForward || move == .wordForward || move == .paragraphEnd
+            || move == .lineDown
         guard hasContext else {
             switch move {
             case .characterBack: return -1
@@ -270,7 +271,14 @@ enum CursorOffset {
 
 enum CursorSpeech {
     /// What to say after a move, or nil when the person's speech settings say nothing.
-    static func utterance(for move: CursorMove, passed: String, speech: SpeechSettings) -> Utterance? {
+    static func utterance(for move: CursorMove, passed: String, speech: SpeechSettings,
+                          line: String? = nil) -> Utterance? {
+        if let line, !passed.isEmpty {
+            // Up and down say the paragraph the cursor lands in.
+            guard speech.speaksWords || speech.speaksCharacters else { return nil }
+            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            return Utterance(text.isEmpty ? "blank line" : text)
+        }
         let utterance = CursorMovement.utterance(for: move, passed: passed)
         if passed.isEmpty { return speech.speaksCharacters || speech.speaksWords ? utterance : nil }
         let single = passed.trimmingCharacters(in: .whitespacesAndNewlines).count <= 1

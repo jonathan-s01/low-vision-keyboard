@@ -173,6 +173,13 @@ final class TextController {
         return SpeechPlanner.trailingWord(in: proxy.documentContextBeforeInput ?? planner.typedBuffer)
     }
 
+    /// The last word before the cursor, even after a space. Falls back to what was typed since
+    /// the cursor last moved when the app hides its text. Empty when there is nothing to say.
+    func lastWordBeforeCursor() -> String {
+        let before = proxy.documentContextBeforeInput ?? tail ?? planner.typedBuffer
+        return CursorMovement.lastWord(in: before)
+    }
+
     /// The sentence before the cursor, or all visible text, or the selection. Nil when there is none.
     func textToRead(all: Bool) -> String? {
         let proxy = self.proxy
@@ -482,7 +489,10 @@ final class TextController {
         case .named(let move):
             let passed = CursorMovement.passedText(for: move, before: before ?? "", after: after ?? "")
             offset = CursorOffset.value(for: move, passed: passed, hasContext: hasContext)
-            if hasContext { utterance = CursorSpeech.utterance(for: move, passed: passed, speech: settings.speech) }
+            if hasContext {
+                let line = CursorMovement.destinationLine(for: move, before: before ?? "", after: after ?? "")
+                utterance = CursorSpeech.utterance(for: move, passed: passed, speech: settings.speech, line: line)
+            }
         case .slide(let steps):
             let forward = steps > 0
             let count = abs(steps)

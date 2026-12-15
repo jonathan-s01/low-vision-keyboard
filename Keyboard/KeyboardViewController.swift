@@ -185,6 +185,10 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         }
         toolsPage.onReadSentence = { [weak self] in self?.read(all: false) }
         toolsPage.onReadAll = { [weak self] in self?.read(all: true) }
+        toolsPage.onSavedText = { [weak self] in
+            self?.feedback.play(.other)
+            self?.text.show(page: .savedText)
+        }
         toolsPage.onTheme = { [weak self] id in self?.chooseTheme(id) }
         choices.onSelect = { [weak self] index in self?.selectChoice(index) }
         choices.onDismiss = { [weak self] in self?.choices.hide() }
@@ -336,11 +340,16 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                              value: mode == .off ? "off" : mode == .on ? "on" : "caps lock", spellsOut: false)
             case .returnKey:
                 return .init(placed: placed, label: keyGrid.returnLabel ?? "Return", value: nil, spellsOut: false)
+            case .page(.tools):
+                return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false,
+                             offersLastWord: true)
             default:
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false)
             }
         }
-        surface.setKeys(infos, spacing: CGFloat(settings.typing.keySpacing)) { [weak self] placed in self?.touchCommit(placed) }
+        surface.setKeys(infos, spacing: CGFloat(settings.typing.keySpacing),
+                        onActivate: { [weak self] placed in self?.touchCommit(placed) },
+                        onSpeakLastWord: { @MainActor @Sendable [weak self] in self?.speakLastWord() })
     }
 
     private func spokenName(for key: PlacedKey) -> String {
@@ -507,6 +516,17 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     func touchChoiceCancelled() {
         choices.hide()
+    }
+
+    func touchSpeakLastWord() {
+        speakLastWord()
+    }
+
+    /// Works whether or not speech of words is on. Like all speech, it needs Full Access.
+    private func speakLastWord() {
+        feedback.play(.other)
+        let word = text.lastWordBeforeCursor()
+        speech.speak([Utterance(word.isEmpty ? "no word" : word)], force: true)
     }
 
     func touchGlobe(from view: UIView, event: UIEvent) {

@@ -18,6 +18,8 @@ protocol TouchControllerDelegate: AnyObject {
     func touchChoiceLifted(at point: CGPoint)
     func touchChoiceCancelled()
     func touchGlobe(from view: UIView, event: UIEvent)
+    /// A hold on the More key: say the last word. Letting go afterwards opens nothing.
+    func touchSpeakLastWord()
 }
 
 /// Turns raw touches into typing, exploring, swiping, accents and cursor moves.
@@ -29,7 +31,7 @@ protocol TouchControllerDelegate: AnyObject {
 final class TouchController {
     @MainActor
     private final class Session {
-        enum Mode { case pending, exploring, swiping, cursor, choosing, committed, globe }
+        enum Mode { case pending, exploring, swiping, cursor, choosing, committed, globe, held }
 
         var mode = Mode.pending
         let start: CGPoint
@@ -126,7 +128,7 @@ final class TouchController {
                 delegate?.touchChoiceMoved(to: point)
             case .globe:
                 if let event { delegate?.touchGlobe(from: view, event: event) }
-            case .committed:
+            case .committed, .held:
                 break
             }
         }
@@ -155,7 +157,7 @@ final class TouchController {
                 delegate?.touchChoiceLifted(at: point)
             case .globe:
                 if let event { delegate?.touchGlobe(from: view, event: event) }
-            case .cursor, .committed:
+            case .cursor, .committed, .held:
                 break
             }
         }
@@ -244,6 +246,8 @@ final class TouchController {
         switch key.key.action {
         case .backspace:
             delay = policy.deleteHoldDelay
+        case .page(.tools):
+            delay = TouchRules.speakLastWordDelay
         case .space where usesAccentsAndCursor:
             delay = policy.cursorDelay
         case .character where usesAccentsAndCursor && TouchRules.isLetter(key.key) && !accentChoices(for: key).isEmpty:
@@ -268,6 +272,10 @@ final class TouchController {
         switch key.key.action {
         case .backspace:
             startRepeat(session)
+        case .page(.tools):
+            session.mode = .held
+            session.rest.cancel()
+            delegate?.touchSpeakLastWord()
         case .space:
             session.mode = .cursor
             session.cursorAnchor = session.location.x
@@ -294,14 +302,14 @@ final class TouchController {
             guard let session = sessions[id] else { continue }
             let shows: Bool
             switch session.mode {
-            case .pending, .exploring, .cursor: shows = true
+            case .pending, .exploring, .cursor, .held: shows = true
             case .committed: shows = session.keepsPressed
             default: shows = false
             }
             if shows, let key = session.key {
                 ids.insert(key.key.id)
                 focus = key
-                popup = session.mode == .cursor ? nil : key
+                popup = session.mode == .cursor || session.mode == .held ? nil : key
             } else if session.mode == .swiping, let key = geometry.key(at: session.location) {
                 focus = key
                 popup = nil

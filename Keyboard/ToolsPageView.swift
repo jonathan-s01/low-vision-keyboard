@@ -2,7 +2,7 @@ import KeyboardCore
 import KeyboardUI
 import UIKit
 
-/// Cursor arrows, word and paragraph moves, reading and theme switching.
+/// Cursor arrows, word and paragraph moves, reading, saved text and theme switching.
 /// It scrolls when the screen is too short for every 48 point target.
 @MainActor
 final class ToolsPageView: UIView {
@@ -10,6 +10,7 @@ final class ToolsPageView: UIView {
     var onReadSentence: (() -> Void)?
     var onReadAll: (() -> Void)?
     var onTheme: ((UUID) -> Void)?
+    var onSavedText: (() -> Void)?
 
     let bar = PageBarView()
     private let scroll = UIScrollView()
@@ -24,9 +25,15 @@ final class ToolsPageView: UIView {
         super.init(frame: frame)
         addSubview(scroll)
         addSubview(bar)
+        // Up and down work on paragraphs split by new lines, because iOS doesn't tell a keyboard
+        // where a long line wraps on screen.
         arrows = [
             makeMove("◀", spoken: "move left", move: .characterBack, repeats: true),
             makeMove("▶", spoken: "move right", move: .characterForward, repeats: true),
+            makeMove("▲", spoken: "move up a line", move: .lineUp, repeats: true,
+                     hint: "Moves to the same place in the line above. Lines end at a new line, not where the text wraps."),
+            makeMove("▼", spoken: "move down a line", move: .lineDown, repeats: true,
+                     hint: "Moves to the same place in the line below. Lines end at a new line, not where the text wraps."),
         ]
         moves = [
             makeMove("◀ Word", spoken: "word left", move: .wordBack, repeats: true),
@@ -39,15 +46,20 @@ final class ToolsPageView: UIView {
         let all = KeyButton(title: "Read all")
         all.accessibilityHint = "Tap again to stop"
         all.addAction(UIAction { [weak self] _ in self?.onReadAll?() }, for: .touchUpInside)
-        actions = [sentence, all]
+        let saved = KeyButton(title: "Saved text")
+        saved.accessibilityHint = "Opens your saved text"
+        saved.addAction(UIAction { [weak self] _ in self?.onSavedText?() }, for: .touchUpInside)
+        actions = [sentence, all, saved]
         (arrows + moves + actions).forEach(scroll.addSubview)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    private func makeMove(_ title: String, spoken: String, move: CursorMove, repeats shouldRepeat: Bool) -> KeyButton {
+    private func makeMove(_ title: String, spoken: String, move: CursorMove, repeats shouldRepeat: Bool,
+                          hint: String? = nil) -> KeyButton {
         let button = KeyButton(title: title, spoken: spoken)
+        button.accessibilityHint = hint
         if shouldRepeat {
             let action = RepeatAction { [weak self] in self?.onMove?(move) }
             action.attach(to: button)
@@ -98,13 +110,26 @@ final class ToolsPageView: UIView {
         let rowHeight: CGFloat = 48
         var y = gap
 
-        let arrowHeight = max(visible * 0.5 - gap, 72)
-        place(arrows, columns: 2, y: y, height: arrowHeight, gap: gap, width: width, fontSize: arrowHeight * 0.5)
-        y += arrowHeight + gap
+        // Like a direction pad: left and right are tall, up and down are stacked between them.
+        // The symbols fill most of each button.
+        let padHeight = max(visible * 0.72, 100)
+        let usable = width - gap * 4
+        let side = usable * 0.3
+        let middle = usable * 0.4
+        let half = (padHeight - gap) / 2
+        func arrow(_ button: KeyButton, _ frame: CGRect) {
+            button.frame = frame
+            button.fontSize = min(frame.height * 0.85, frame.width * 0.85)
+        }
+        arrow(arrows[0], CGRect(x: gap, y: y, width: side, height: padHeight))
+        arrow(arrows[2], CGRect(x: gap * 2 + side, y: y, width: middle, height: half))
+        arrow(arrows[3], CGRect(x: gap * 2 + side, y: y + half + gap, width: middle, height: half))
+        arrow(arrows[1], CGRect(x: gap * 3 + side + middle, y: y, width: side, height: padHeight))
+        y += padHeight + gap
 
         let moveColumns = width >= 340 ? 4 : 2
         y = place(moves, columns: moveColumns, y: y, height: rowHeight, gap: gap, width: width, fontSize: 18)
-        y = place(actions, columns: 2, y: y, height: rowHeight, gap: gap, width: width, fontSize: 18)
+        y = place(actions, columns: width >= 340 ? 3 : 1, y: y, height: rowHeight, gap: gap, width: width, fontSize: 18)
         let themeColumns = max(Int((width - gap) / (150 + gap)), 1)
         y = place(themeButtons, columns: themeColumns, y: y, height: rowHeight, gap: gap, width: width, fontSize: 18)
         scroll.contentSize = CGSize(width: width, height: y)

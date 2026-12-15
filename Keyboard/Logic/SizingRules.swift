@@ -61,6 +61,9 @@ struct TouchPolicy: Equatable {
 }
 
 enum TouchRules {
+    /// Holding More longer than this speaks the last word instead of opening the page.
+    static let speakLastWordDelay = 0.25
+
     /// More than about half a key.
     static func movedFar(from start: CGPoint, to point: CGPoint, keyWidth: CGFloat) -> Bool {
         hypot(point.x - start.x, point.y - start.y) > keyWidth * 0.5

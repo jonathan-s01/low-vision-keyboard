@@ -36,6 +36,8 @@ final class TouchSurfaceView: UIView {
         let label: String
         let value: String?
         let spellsOut: Bool
+        /// Adds the "Speak last word" action, the VoiceOver way of holding the More key.
+        var offersLastWord = false
     }
 
     weak var controller: TouchController?
@@ -126,7 +128,8 @@ final class TouchSurfaceView: UIView {
 
     /// Keeps the same views while the keys stay the same, so VoiceOver's focus isn't lost.
     /// Each view covers its key and half the gap around it, so no touch lands between keys.
-    func setKeys(_ infos: [KeyInfo], spacing: CGFloat = 0, onActivate: @escaping (PlacedKey) -> Void) {
+    func setKeys(_ infos: [KeyInfo], spacing: CGFloat = 0, onActivate: @escaping (PlacedKey) -> Void,
+                 onSpeakLastWord: @escaping @MainActor @Sendable () -> Void = {}) {
         let sameKeys = infos.count == elements.count && zip(infos, elements).allSatisfy {
             $0.placed.key.id == $1.placed.key.id
         }
@@ -142,6 +145,12 @@ final class TouchSurfaceView: UIView {
             element.onActivate = onActivate
             element.frame = info.placed.frame.insetBy(dx: -outset, dy: -outset)
             element.accessibilityValue = info.value
+            // iOS may run the action off the main thread, so the closure only hops to the main actor.
+            element.accessibilityCustomActions = info.offersLastWord
+                ? [UIAccessibilityCustomAction(name: "Speak last word", actionHandler: { @Sendable _ in
+                    Task { @MainActor in onSpeakLastWord() }
+                    return true
+                })] : nil
             if info.spellsOut {
                 element.accessibilityAttributedLabel = NSAttributedString(
                     string: info.label, attributes: [.accessibilitySpeechSpellOut: true])

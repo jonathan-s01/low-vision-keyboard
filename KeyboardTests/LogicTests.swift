@@ -280,6 +280,26 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(CursorSpeech.slideUtterance(forward: false, passed: "ab", speech: SpeechSettings())?.text, "a")
     }
 
+    func testLineMovesUseTheTraversedTextAndSayTheLine() {
+        let speech = SpeechSettings()
+        let passed = CursorMovement.passedText(for: .lineUp, before: "ab\ncd", after: "")
+        XCTAssertEqual(CursorOffset.value(for: .lineUp, passed: passed, hasContext: true), -3)
+        let down = CursorMovement.passedText(for: .lineDown, before: "ab", after: "c\nxyz")
+        XCTAssertEqual(CursorOffset.value(for: .lineDown, passed: down, hasContext: true), 4)
+        let line = CursorMovement.destinationLine(for: .lineUp, before: "ab\ncd", after: "")
+        XCTAssertEqual(CursorSpeech.utterance(for: .lineUp, passed: passed, speech: speech, line: line)?.text, "ab")
+        XCTAssertEqual(CursorSpeech.utterance(for: .lineUp, passed: "", speech: speech, line: nil)?.text, "start")
+        XCTAssertEqual(CursorSpeech.utterance(for: .lineDown, passed: "x", speech: speech, line: "  ")?.text, "blank line")
+        // Without any context iOS gave, up and down do nothing.
+        XCTAssertEqual(CursorOffset.value(for: .lineUp, passed: "", hasContext: false), 0)
+        XCTAssertEqual(CursorOffset.value(for: .lineDown, passed: "", hasContext: false), 0)
+    }
+
+    func testHoldingMoreBeatsTheRestDelay() {
+        XCTAssertEqual(TouchRules.speakLastWordDelay, 0.25)
+        XCTAssertLessThan(TouchRules.speakLastWordDelay, TouchPolicy(TypingSettings()).restDelay)
+    }
+
     func testPopupStaysInside() {
         let bounds = CGRect(x: 0, y: 0, width: 390, height: 250)
         let middle = PopupRules.frame(for: CGRect(x: 100, y: 120, width: 36, height: 50), in: bounds)
