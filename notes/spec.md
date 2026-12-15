@@ -212,4 +212,4 @@ KeyboardKit is not used. It is now closed source, and its emoji and theme featur
 - Ten minutes of typing and emoji browsing on a real iPhone never makes iOS close the keyboard.
 - VoiceOver can read and type with every key, including the number row and the bottom row, and touching M reads M.
 - The bubble appears above every key that has room, including the far left and right keys.
-- Swiped common words are right most of the time. On 3,323 published recordings of real swipes, the first version got the right word first 80% of the time, and in its top three 88% of the time. These weren't recorded on this keyboard.
+- Swiped common words are right most of the time. On 3,323 published recordings of real swipes, the first version got the right word first 80% of the time, and in its top three 88% of the time. With the word before it as context, 82% and 89%. These weren't recorded on this keyboard.

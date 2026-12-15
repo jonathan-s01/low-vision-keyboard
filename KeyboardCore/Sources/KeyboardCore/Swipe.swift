@@ -18,4 +18,16 @@ public protocol SwipeDecoding: Sendable {
     /// `keyWidth` is the width of one letter key in the same units as the points.
     func candidates(for path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double,
                     limit: Int) -> [SwipeCandidate]
+
+    /// The same, using the word before this one (as typed, with any punctuation after it) to
+    /// favour words that often follow it. Nil, or a word ending a sentence, means no context.
+    func candidates(for path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double,
+                    limit: Int, previousWord: String?) -> [SwipeCandidate]
+}
+
+extension SwipeDecoding {
+    public func candidates(for path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double,
+                           limit: Int, previousWord: String?) -> [SwipeCandidate] {
+        candidates(for: path, letterCenters: letterCenters, keyWidth: keyWidth, limit: limit)
+    }
 }

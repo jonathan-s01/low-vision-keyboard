@@ -15,13 +15,24 @@ The script keeps lowercase a-z words, removes some junk entries, adds common con
 counts chosen by hand, keeps the 50,000 most frequent and stores the log of each count. Profanity
 is not removed. Because the source is web text, it has some odd entries, like "jan" and "dec".
 
+## Word pairs (KeyboardCore/Sources/KeyboardCore/Resources/bigrams.bin)
+
+Built by `scripts/make_bigrams.py` from `frequency_bigramdictionary_en_243_342.txt` in the same
+[SymSpell](https://github.com/wolfgarbe/SymSpell) repository, so the same MIT licence applies
+(Copyright (c) 2018 Wolf Garbe, text in `licenses/SymSpell.txt`). SymSpell says its English data comes from
+Google Books Ngrams (CC BY 3.0, credit: Google), as for the word list above.
+The script keeps the pairs where both words are in words.txt (about 242,000 of them) and stores
+each as word numbers and a one byte log probability, 0.8 MB in all. It must be rerun whenever words.txt changes.
+The source has no apostrophes, so contractions have no pairs of their own.
+
 ## Swipe decoder approach
 
 `TemplateSwipeDecoder` is written for this project. It follows the template-matching method of
 SHARK2 (Kristensson and Zhai, 2004) and takes its starting parameters from FlorisBoard's glide
 typing (https://github.com/florisboard/florisboard, Apache-2.0), then retuned. It was tuned and
 measured with recordings from https://huggingface.co/datasets/futo-org/swipe.futo.org (MIT,
-Copyright 2025 FUTO), which are not included here. No FlorisBoard code is copied.
+Copyright 2025 FUTO), which are not included here. `scripts/make_futo_tsv.py` turns them into the
+files the tests read. No FlorisBoard code is copied.
 
 ## Emoji list (KeyboardCore/Sources/KeyboardCore/Resources/emoji.txt)
 

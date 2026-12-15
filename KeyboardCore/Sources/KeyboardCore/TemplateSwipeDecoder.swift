@@ -21,6 +21,11 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         public var pathFitSigma = 1.0
         /// How much log word frequency counts against the path match.
         public var frequencyWeight = 0.2
+        /// How much the previous word counts. 0 switches it off. See `bigramMix`.
+        public var bigramWeight = 0.35
+        /// Share of a word's probability that comes from the previous word, the rest being how
+        /// common the word is anyway. The bonus is `bigramWeight * ln(1 - mix + mix * P(word | previous) / P(word))`.
+        public var bigramMix = 0.5
         /// Extra weight of samples at the swipe's own corners.
         public var cornerWeight = 2.0
         /// How many nearest keys the first and last letters may be.
@@ -31,6 +36,10 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
     }
 
     public let tuning: Tuning
+    /// Which words follow which, if loaded. Used when `candidates` gets a previous word.
+    public let bigrams: BigramModel?
+    /// ln of each word's share of all counts.
+    private let logShares: [Float]
     public var wordCount: Int { words.count }
 
     public let words: [String]
@@ -43,7 +52,8 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
     private let buckets: [[UInt32]]
 
     /// - Parameter words: Most frequent first. The weight is the natural log of the count.
-    public init(words entries: [(word: String, logCount: Double)], tuning: Tuning = Tuning()) {
+    public init(words entries: [(word: String, logCount: Double)], tuning: Tuning = Tuning(),
+                bigrams makeBigrams: (([String]) -> BigramModel?)? = nil) {
         self.tuning = tuning
         var words: [String] = []
         var logCounts: [Float] = []
@@ -71,6 +81,11 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         self.letters = letters
         self.offsets = offsets
         self.buckets = buckets
+        let top = logCounts.max() ?? 0
+        let total = logCounts.reduce(0.0) { $0 + exp(Double($1 - top)) }
+        let offset = Float(top) + Float(log(max(total, 1e-300)))
+        self.logShares = logCounts.map { $0 - offset }
+        self.bigrams = tuning.bigramWeight > 0 ? makeBigrams?(words) : nil
     }
 
     /// For tests. Frequencies follow the order, like Zipf's law.
@@ -80,6 +95,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
     }
 
     /// Reads the word list that ships with the package.
+    /// The bigrams load too, unless `tuning.bigramWeight` is 0.
     public static func bundled(tuning: Tuning = Tuning()) throws -> TemplateSwipeDecoder {
         guard let url = Bundle.module.url(forResource: "words", withExtension: "txt") else {
             throw CocoaError(.fileNoSuchFile)
@@ -101,22 +117,27 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                 tab = -1
             }
         }
-        return TemplateSwipeDecoder(words: entries, tuning: tuning)
+        return TemplateSwipeDecoder(words: entries, tuning: tuning, bigrams: { BigramModel.bundled(words: $0) })
     }
 
     /// Bytes held by the index, for measuring. Strings are counted at their inline size.
     public var approximateMemoryBytes: Int {
         words.count * MemoryLayout<String>.stride
             + words.reduce(0) { $0 + ($1.utf8.count > 15 ? $1.utf8.count + 32 : 0) }
-            + logCounts.count * 4 + letters.count + offsets.count * 4
-            + buckets.reduce(0) { $0 + $1.count * 4 + 24 }
+            + logCounts.count * 8 + letters.count + offsets.count * 4
+            + buckets.reduce(0) { $0 + $1.count * 4 + 24 } + (bigrams?.approximateMemoryBytes ?? 0)
     }
 
     // MARK: Decoding
 
-    @_optimize(speed)
     public func candidates(for path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double,
                            limit: Int) -> [SwipeCandidate] {
+        candidates(for: path, letterCenters: letterCenters, keyWidth: keyWidth, limit: limit, previousWord: nil)
+    }
+
+    @_optimize(speed)
+    public func candidates(for path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double,
+                           limit: Int, previousWord: String?) -> [SwipeCandidate] {
         guard path.count >= 2, keyWidth > 0, limit > 0, !words.isEmpty else { return [] }
         let space = KeySpace(centers: letterCenters, keyWidth: keyWidth)
         guard space.count >= 2 else { return [] }
@@ -153,6 +174,8 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         let fitScale = 1 / (2 * t.pathFitSigma * t.pathFitSigma)
         let reachSquared = t.endReach * t.endReach
         let capSquared = t.passCap * t.passCap
+        let context = t.bigramWeight > 0 ? bigrams?.context(previousWord: previousWord) : nil
+        let unseenBonus = t.bigramWeight * log(max(1 - t.bigramMix, 1e-9))
 
         var best: [(score: Double, index: Int)] = []
         var template = [SIMD2<Double>]()
@@ -218,6 +241,14 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                         score -= sum / weightTotal * fitScale
                     }
                     score += t.frequencyWeight * Double(logCounts[index])
+                    if let context {
+                        if let cost = context.cost(of: index) {
+                            let ratio = exp(-cost - Double(logShares[index]))
+                            score += t.bigramWeight * log(1 - t.bigramMix + t.bigramMix * ratio)
+                        } else {
+                            score += unseenBonus
+                        }
+                    }
                     best.append((score, index))
                 }
             }

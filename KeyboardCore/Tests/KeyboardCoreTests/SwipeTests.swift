@@ -272,6 +272,8 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
             case "ps": t.passSigma = v
             case "fs": t.pathFitSigma = v
             case "fw": t.frequencyWeight = v
+            case "bw": t.bigramWeight = v
+            case "bm": t.bigramMix = v
             case "cw": t.cornerWeight = v
             case "ek": t.endKeys = Int(v)
             case "pc": t.passCap = v
@@ -289,6 +291,9 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
             let text = try String(contentsOfFile: dir + "/\(part).tsv", encoding: .utf8)
             var n = 0, missing = 0, in1 = 0, in3 = 0, all1 = 0, all3 = 0
             var misses: [String] = []
+            // PREV=0 leaves the previous word out. KEYW scales the key width passed in (1 is the pitch).
+            let usePrevious = ProcessInfo.processInfo.environment["PREV"] != "0"
+            let keyWidthScale = Double(ProcessInfo.processInfo.environment["KEYW"] ?? "") ?? 1
             let maxCount = Int(ProcessInfo.processInfo.environment["MAXN"] ?? "") ?? Int.max
             var times: [Double] = []
             for row in text.split(separator: "\n") {
@@ -302,7 +307,14 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
                 for k in layout.keys { centers[k.letter.first!] = CGPoint(x: k.cx * w, y: k.cy * h) }
                 n += 1; if n > maxCount { break }
                 let start = Date()
-                let found = d.candidates(for: path, letterCenters: centers, keyWidth: 0.1 * w, limit: 3).map(\.word)
+                // Files from make_futo_tsv.py end with the sentence and the word's place in it.
+                var previousWord: String?
+                if usePrevious, f.count >= 8, let place = Int(f[7]), place > 0 {
+                    let sentence = f[6].split(separator: " ")
+                    if place <= sentence.count { previousWord = String(sentence[place - 1]) }
+                }
+                let found = d.candidates(for: path, letterCenters: centers, keyWidth: 0.1 * w * keyWidthScale, limit: 3,
+                                         previousWord: previousWord).map(\.word)
                 times.append(Date().timeIntervalSince(start))
                 // The dataset's sentences have no apostrophes, so "dont" counts as a hit for "don't".
                 func plain(_ w: String) -> String { w.lowercased().filter { $0 != "'" } }
