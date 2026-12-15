@@ -305,7 +305,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         toolsPage.isHidden = page != .tools
         keyGrid.hiddenKeyIDs = needsInputModeSwitchKey ? [] : ["nextKeyboard"]
         for bar in [emojiPage.bar, savedPage.bar, toolsPage.bar] { bar.showsNextKeyboard = needsInputModeSwitchKey }
-        keyGrid.returnLabel = ReturnKeyLabel.label(for: textDocumentProxy.returnKeyType)
+        keyGrid.returnLabel = ReturnKeyLabel.spokenName(for: textDocumentProxy.returnKeyType)
         switch text.shift.mode {
         case .off: keyGrid.shiftState = .off
         case .on: keyGrid.shiftState = .on
@@ -335,7 +335,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                 return .init(placed: placed, label: "shift",
                              value: mode == .off ? "off" : mode == .on ? "on" : "caps lock", spellsOut: false)
             case .returnKey:
-                return .init(placed: placed, label: keyGrid.returnLabel ?? "return", value: nil, spellsOut: false)
+                return .init(placed: placed, label: keyGrid.returnLabel ?? "Return", value: nil, spellsOut: false)
             default:
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false)
             }
@@ -350,7 +350,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         case .shift:
             return text.shift.mode == .off ? "shift" : text.shift.mode == .on ? "shift on" : "caps lock"
         case .returnKey:
-            return keyGrid.returnLabel ?? "return"
+            return keyGrid.returnLabel ?? "Return"
         default:
             return key.key.spokenName
         }

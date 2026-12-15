@@ -68,19 +68,21 @@ extension KeyboardLayout {
             action: .page(page), category: .action, width: width)
     }
 
+    /// 123 or ABC, the globe when iOS asks for one, emoji, space, More and return.
+    /// The globe is hidden by the keyboard unless `needsInputModeSwitchKey` is true, and its width
+    /// then goes to the space bar. Return is as wide as the 123 key.
     private static func bottomRow(switchTo page: KeyboardPage, label: String,
                                   spoken: String) -> [Key] {
         [
             pageKey(page, label: label, spoken: spoken, width: 1.5),
             Key(id: "nextKeyboard", label: "🌐", spokenName: "next keyboard",
-                action: .nextKeyboard, category: .action, width: 1.2),
-            pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.2),
-            pageKey(.savedText, label: "★", spoken: "saved text", width: 1.2),
-            pageKey(.tools, label: "✥", spoken: "arrows and tools", width: 1.2),
+                action: .nextKeyboard, category: .action, width: 1.25),
+            pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.25),
             Key(id: "space", label: "space", spokenName: "space", action: .space,
-                category: .space, width: 1.9),
-            Key(id: "return", label: "return", spokenName: "return", action: .returnKey,
-                category: .action, width: 1.8),
+                category: .space, width: 3),
+            pageKey(.tools, label: "More", spoken: "more", width: 1.5),
+            Key(id: "return", label: "⏎", spokenName: "return", action: .returnKey,
+                category: .action, width: 1.5),
         ]
     }
 }

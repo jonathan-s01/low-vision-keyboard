@@ -37,7 +37,7 @@ public final class KeyGridView: UIView {
     public var pressedKeyIDs: Set<String> = [] { didSet { refresh(oldValue != pressedKeyIDs) } }
     /// Drawn with a thick two-tone outline: keys chosen in the theme editor.
     public var selectedKeyIDs: Set<String> = [] { didSet { refresh(oldValue != selectedKeyIDs) } }
-    /// Replaces the return key's label, such as "search".
+    /// What VoiceOver calls the return key, such as "Send". The key itself always draws ⏎.
     public var returnLabel: String? { didSet { refresh(oldValue != returnLabel) } }
 
     public private(set) var geometry = KeyboardGeometry(layout: .letters, size: .zero, spacing: 4)
@@ -75,7 +75,6 @@ public final class KeyGridView: UIView {
         case .character(let text) where text.count == 1 && text.first?.isLetter == true:
             return labelCase == .alwaysCapitals || shiftState != .off ? text.uppercased() : text
         case .shift: return shiftState == .locked ? "⇪" : "⇧"
-        case .returnKey: return returnLabel ?? key.label
         default: return key.label
         }
     }

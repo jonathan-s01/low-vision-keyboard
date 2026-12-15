@@ -1,7 +1,12 @@
 import UIKit
 
 enum ReturnKeyLabel {
-    /// Nil keeps the layout's own "return".
+    /// What VoiceOver and speech call the return key: "Send", "Go", "Return" and so on.
+    static func spokenName(for type: UIReturnKeyType?) -> String {
+        label(for: type)?.capitalized ?? "Return"
+    }
+
+    /// Nil when the field just wants a plain return.
     static func label(for type: UIReturnKeyType?) -> String? {
         switch type {
         case .go: "go"

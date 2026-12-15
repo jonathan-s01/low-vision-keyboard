@@ -35,7 +35,9 @@ public struct KeyboardGeometry: Hashable, Sendable {
             let total = widths.reduce(0, +)
             guard total > 0 else { continue }
             // A slightly short row is centred, like row 2 of QWERTY. A much shorter one is stretched.
-            let unit = size.width / (total < fullWidth - 1 ? total : max(fullWidth, total))
+            // The small allowance keeps the choice from depending on rounding in the key widths:
+            // nine keys in a ten key row used to be stretched or centred by accident.
+            let unit = size.width / (total < fullWidth - 1 - 1e-9 ? total : max(fullWidth, total))
             var x = (size.width - total * unit) / 2
             for (item, width) in zip(visible, widths) {
                 let cell = CGRect(x: x, y: Double(line) * rowHeight, width: width * unit, height: rowHeight)

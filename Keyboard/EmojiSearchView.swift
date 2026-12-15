@@ -40,7 +40,6 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
         hintLabel.textAlignment = .center
         hintLabel.numberOfLines = 0
         keys.layout = SearchLayout.layout
-        keys.returnLabel = "done"
         surface.controller = touches
         touches.delegate = self
         touches.usesAccentsAndCursor = false

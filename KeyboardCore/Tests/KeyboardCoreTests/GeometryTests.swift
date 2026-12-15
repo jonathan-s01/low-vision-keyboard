@@ -44,4 +44,19 @@ struct GeometryTests {
         #expect(geometry.key(at: CGPoint(x: -5, y: 10)) == nil)
         #expect(geometry.letterCenters.count == 26)
     }
+
+    @Test func shortQwertyRowIsCentredWithKeysTheSameSizeAsTheRowAbove() {
+        for hidden in [Set<String>(), ["nextKeyboard"]] {
+            for width in [320.0, 390.0, 430.0, 1024.0] {
+                let geometry = KeyboardGeometry(layout: .letters, size: CGSize(width: width, height: 300),
+                                                spacing: 4, hidden: hidden)
+                let q = geometry.keys.first { $0.key.id == "q" }!.frame
+                let a = geometry.keys.first { $0.key.id == "a" }!.frame
+                let l = geometry.keys.first { $0.key.id == "l" }!.frame
+                #expect(abs(a.width - q.width) < 0.001)
+                #expect(abs(a.minX - (width - 9 * (q.width + 4)) / 2 - 2) < 0.001)
+                #expect(abs(a.minX - (width - l.maxX)) < 0.001)
+            }
+        }
+    }
 }
