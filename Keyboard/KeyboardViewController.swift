@@ -183,9 +183,11 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             guard self?.settings.speech.speaksCharacters == true else { return }
             self?.speech.speak([Utterance(word)])
         }
-        toolsPage.onMove = { [weak self] move in
+        text.onEdge = { [weak self] in self?.reachedEdge() }
+        text.onRepeatDeleted = { [weak self] in self?.feedback.play(.delete) }
+        toolsPage.onMove = { [weak self] move, repeating in
             self?.feedback.play(.other)
-            self?.text.move(move)
+            self?.text.move(move, repeating: repeating)
         }
         toolsPage.onReadSentence = { [weak self] in self?.read(all: false) }
         toolsPage.onReadAll = { [weak self] in self?.read(all: true) }
@@ -210,6 +212,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                 self?.feedback.play(.delete)
                 self?.text.deleteBackward()
             }
+            bar.onRepeatDelete = { [weak self] tick in self?.text.repeatDelete(tick.step, isFirst: tick.isFirst) }
             bar.nextKeyboardButton.addTarget(self, action: #selector(handleInputModeList(from:with:)),
                                              for: .allTouchEvents)
         }
@@ -230,7 +233,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         let typing = settings.typing
         view.backgroundColor = UIColor(theme.keyboardBackground)
         keyGrid.theme = theme
-        keyGrid.spacing = typing.keySpacing
+        keyGrid.spacing = theme.keySpacing
         keyGrid.showsNumberRow = typing.showsNumberRow
         keyGrid.labelCase = typing.labelCase
         touches.policy = TouchPolicy(typing)
@@ -286,7 +289,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     /// comes from the same geometry, so it follows the number row, spacing, wide layout and screen.
     private func updateDeleteFrames() {
         let typing = settings.typing
-        let frame = PageDeleteKey.frame(layout: letterLayout, size: content.bounds.size, spacing: typing.keySpacing,
+        let frame = PageDeleteKey.frame(layout: letterLayout, size: content.bounds.size, spacing: theme.keySpacing,
                                         showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
         toolsPage.deleteFrame = frame
         emojiPage.deleteFrame = frame
@@ -365,7 +368,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false)
             }
         }
-        surface.setKeys(infos, spacing: CGFloat(settings.typing.keySpacing),
+        surface.setKeys(infos, spacing: CGFloat(theme.keySpacing),
                         onActivate: { [weak self] placed in self?.touchCommit(placed) },
                         onSpeakLastWord: { @MainActor @Sendable [weak self] in self?.speakLastWord() })
     }
@@ -425,10 +428,10 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private func neighbors() -> [Character: Set<Character>] {
         let size = keyGrid.bounds.size
         let typing = settings.typing
-        let key = [String(describing: size), typing.arrangement.rawValue, "\(typing.keySpacing)", "\(typing.showsNumberRow)",
+        let key = [String(describing: size), typing.arrangement.rawValue, "\(theme.keySpacing)", "\(typing.showsNumberRow)",
                    "\(theme.numberRowGap)"]
         if let cachedNeighbors, cachedNeighbors.key == key { return cachedNeighbors.map }
-        let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: typing.keySpacing,
+        let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: theme.keySpacing,
                                         showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
         var frames: [Character: CGRect] = [:]
         for placed in geometry.keys where TouchRules.isLetter(placed.key) {
@@ -464,7 +467,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         if settings.typing.showsKeyPopup, let key, case .character = key.key.action, !choices.isShowing {
             popup.show(text: keyGrid.label(for: key.key), style: theme.style(for: key.key, at: key.position),
                        keyFrame: view.convert(key.frame, from: surface), in: view.bounds,
-                       over: theme.keyboardBackground, size: settings.typing.keyPopupSize)
+                       over: theme.keyboardBackground, size: theme.bubbleSize)
         } else {
             popup.hide()
         }
@@ -482,9 +485,17 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         text.perform(key.key)
     }
 
-    func touchRepeatDelete() {
-        feedback.play(.delete)
-        text.deleteBackward()
+    func touchRepeatDelete(_ tick: RepeatTick) {
+        // The haptic comes from the text controller, and only when something was really deleted.
+        text.repeatDelete(tick.step, isFirst: tick.isFirst)
+    }
+
+    /// Delete or a cursor move hit the start or end of the text: stop repeating, buzz once.
+    private func reachedEdge() {
+        touches.stopRepeating()
+        for bar in [emojiPage.bar, savedPage.bar, toolsPage.bar] { bar.stopRepeating() }
+        toolsPage.stopRepeating()
+        feedback.play(.end)
     }
 
     func touchSwipe(_ points: [CGPoint], finished: Bool) {
@@ -504,7 +515,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         let points = points.map { surface.convert($0, to: keyGrid) }
         // Key pitch (key plus gap) matches the distance between key centres the decoder was tuned on.
         words.decode(path: points, letterCenters: geometry.letterCenters,
-                     keyWidth: Double(geometry.letterKeyWidth) + settings.typing.keySpacing, limit: 4,
+                     keyWidth: Double(geometry.letterKeyWidth) + theme.keySpacing, limit: 4,
                      previousWord: previousWord) { [weak self] candidates in
             self?.text.completeSwipe(slot, candidates: candidates)
         }
@@ -516,6 +527,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     func touchCursorBegan() {
         feedback.play(.other)
+        text.slideBegan()
     }
 
     func touchCursorMoved(by offset: Int) {

@@ -93,7 +93,9 @@ enum ThemeFile {
             numberRowGap: clamp(theme.numberRowGap, 0...40, fallback: Theme.standardNumberRowGap),
             numberRowDivider: NumberRowDivider(
                 isOn: theme.numberRowDivider.isOn, color: theme.numberRowDivider.color.map(clean),
-                thickness: clamp(theme.numberRowDivider.thickness, 0...8, fallback: 2)))
+                thickness: clamp(theme.numberRowDivider.thickness, 0...8, fallback: 2)),
+            keySpacing: clamp(theme.keySpacing, Theme.keySpacingRange, fallback: Theme.standardKeySpacing),
+            bubbleSize: theme.bubbleSize)
         return ImportResult(theme: result, notes: notes)
     }
 

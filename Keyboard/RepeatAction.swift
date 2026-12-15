@@ -2,20 +2,28 @@ import KeyboardCore
 import UIKit
 
 /// A button action that fires on lift, or repeats while held, using the delete repeat settings.
+/// Delete also switches to whole words after a longer hold. Arrows keep repeating by one step.
 @MainActor
 final class RepeatAction {
     var policy = TouchPolicy(TypingSettings())
-    var fire: () -> Void
+    private let usesWords: Bool
+    private let onTap: () -> Void
+    private let onRepeat: (RepeatTick) -> Void
 
     private let hold = HoldTimer()
+    private let repeater = DeleteRepeater()
     private var didRepeat = false
 
-    init(fire: @escaping () -> Void) { self.fire = fire }
+    init(usesWords: Bool = false, onTap: @escaping () -> Void, onRepeat: @escaping (RepeatTick) -> Void) {
+        self.usesWords = usesWords
+        self.onTap = onTap
+        self.onRepeat = onRepeat
+    }
 
     func down() {
         didRepeat = false
         if policy.typesOnTouch {
-            fire()
+            onTap()
             hold.once(after: policy.deleteRepeatDelay) { [weak self] in self?.startRepeat() }
         } else {
             hold.once(after: policy.deleteHoldDelay) { [weak self] in self?.startRepeat() }
@@ -24,13 +32,21 @@ final class RepeatAction {
 
     func up(inside: Bool) {
         hold.cancel()
-        if !policy.typesOnTouch, !didRepeat, inside { fire() }
+        repeater.stop()
+        if !policy.typesOnTouch, !didRepeat, inside { onTap() }
         didRepeat = false
     }
 
     func cancel() {
         hold.cancel()
+        repeater.stop()
         didRepeat = false
+    }
+
+    /// The text ran out. Repeating stops, and letting go afterwards does nothing more.
+    func stopRepeating() {
+        hold.cancel()
+        repeater.stop()
     }
 
     func attach(to button: UIControl) {
@@ -43,7 +59,6 @@ final class RepeatAction {
 
     private func startRepeat() {
         didRepeat = true
-        fire()
-        hold.every(policy.deleteRepeatInterval) { [weak self] in self?.fire() }
+        repeater.start(policy: policy, usesWords: usesWords) { [weak self] tick in self?.onRepeat(tick) }
     }
 }

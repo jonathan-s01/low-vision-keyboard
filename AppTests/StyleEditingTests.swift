@@ -120,3 +120,36 @@ final class NumberRowThemeTests: XCTestCase {
         XCTAssertEqual(result.theme.numberRowDivider, NumberRowDivider(isOn: true, color: .white, thickness: 8))
     }
 }
+
+final class ThemeLookTests: XCTestCase {
+    func testSpacingAndBubbleSizeSurviveThemeFilesAndAreClamped() throws {
+        var theme = Theme.starters[0]
+        theme.keySpacing = 7
+        theme.bubbleSize = .large
+        var result = try ThemeFile.importTheme(from: ThemeFile.export(theme))
+        XCTAssertEqual(result.theme.keySpacing, 7)
+        XCTAssertEqual(result.theme.bubbleSize, .large)
+        theme.keySpacing = 99
+        result = try ThemeFile.importTheme(from: ThemeFile.export(theme))
+        XCTAssertEqual(result.theme.keySpacing, 12)
+        theme.keySpacing = -5
+        XCTAssertEqual(try ThemeFile.importTheme(from: ThemeFile.export(theme)).theme.keySpacing, 0)
+        theme.keySpacing = .nan
+        XCTAssertEqual(ThemeFile.sanitized(theme).theme.keySpacing, 4)
+    }
+
+    func testOlderThemeFilesGetTheStandardLook() throws {
+        let data = try ThemeFile.export(Theme.starters[0])
+        var object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        var theme = object["theme"] as! [String: Any]
+        theme["keySpacing"] = nil
+        theme["bubbleSize"] = nil
+        object["theme"] = theme
+        let old = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("keySpacing"))
+        let result = try ThemeFile.importTheme(from: old)
+        XCTAssertEqual(result.theme.keySpacing, 4)
+        XCTAssertEqual(result.theme.bubbleSize, .medium)
+        XCTAssertEqual(result.theme.base, Theme.starters[0].base)
+    }
+}

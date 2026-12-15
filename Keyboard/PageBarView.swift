@@ -15,6 +15,7 @@ final class PageBarView: UIView {
 
     var onBack: (() -> Void)?
     var onDelete: (() -> Void)?
+    var onRepeatDelete: ((RepeatTick) -> Void)?
     var policy = TouchPolicy(TypingSettings()) { didSet { deleteRepeat.policy = policy } }
     var showsNextKeyboard = true {
         didSet {
@@ -28,7 +29,8 @@ final class PageBarView: UIView {
         didSet { if oldValue != deleteFrame { setNeedsLayout() } }
     }
 
-    private lazy var deleteRepeat = RepeatAction { [weak self] in self?.onDelete?() }
+    private lazy var deleteRepeat = RepeatAction(usesWords: true, onTap: { [weak self] in self?.onDelete?() },
+                                                 onRepeat: { [weak self] in self?.onRepeatDelete?($0) })
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -53,6 +55,8 @@ final class PageBarView: UIView {
     }
 
     func cancelTimers() { deleteRepeat.cancel() }
+
+    func stopRepeating() { deleteRepeat.stopRepeating() }
 
     /// Only the buttons take touches, so the page underneath stays usable.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

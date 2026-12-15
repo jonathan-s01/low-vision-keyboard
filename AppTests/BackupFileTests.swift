@@ -37,8 +37,24 @@ final class BackupFileTests: XCTestCase {
     func testMissingSettingsGetStandardValues() throws {
         let text = #"{"format":"accessible-keyboard-backup","version":1,"settings":{"typing":{"keySpacing":3}}}"#
         let result = try BackupFile.restore(from: Data(text.utf8))
-        XCTAssertEqual(result.settings.typing.keySpacing, 3)
         XCTAssertEqual(result.settings.themes.count, Theme.starters.count)
+        // A backup from before spacing moved into themes gives every theme the person's old value.
+        XCTAssertTrue(result.settings.themes.allSatisfy { $0.keySpacing == 3 })
+    }
+
+    func testOlderBackupCopiesSpacingAndBubbleSizeIntoItsThemes() throws {
+        var themes = [Theme.starters[0], Theme.starters[1]]
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(KeyboardSettings(themes: themes))) as! [String: Any]
+        var encoded = json["themes"] as! [[String: Any]]
+        for index in encoded.indices { encoded[index]["keySpacing"] = nil; encoded[index]["bubbleSize"] = nil }
+        json["themes"] = encoded
+        json["typing"] = ["keySpacing": 8.0, "keyPopupSize": "large"]
+        let backup: [String: Any] = ["format": "accessible-keyboard-backup", "version": 1, "settings": json]
+        let result = try BackupFile.restore(from: JSONSerialization.data(withJSONObject: backup))
+        XCTAssertEqual(result.settings.themes.count, 2)
+        XCTAssertTrue(result.settings.themes.allSatisfy { $0.keySpacing == 8 && $0.bubbleSize == .large })
+        themes[0].keySpacing = 1
+        XCTAssertEqual(themes[0].keySpacing, 1)
     }
 
     func testClampsNumbers() {
@@ -46,7 +62,8 @@ final class BackupFileTests: XCTestCase {
         settings.typing.swipeTrailWidth = 500
         settings.typing.restDelay = -1
         settings.typing.heightFraction = 3
-        settings.typing.keySpacing = 99
+        settings.themes[0].keySpacing = 99
+        settings.typing.deleteFastDelay = 0
         settings.typing.emojiSize = 1
         settings.typing.deleteRepeatDelay = 99
         settings.typing.deleteRepeatInterval = 0
@@ -56,7 +73,8 @@ final class BackupFileTests: XCTestCase {
         XCTAssertEqual(result.typing.swipeTrailWidth, 20)
         XCTAssertEqual(result.typing.restDelay, 0.1)
         XCTAssertEqual(result.typing.heightFraction, 0.5)
-        XCTAssertEqual(result.typing.keySpacing, 12)
+        XCTAssertEqual(result.themes[0].keySpacing, 12)
+        XCTAssertEqual(result.typing.deleteFastDelay, 1)
         XCTAssertEqual(result.typing.emojiSize, 24)
         XCTAssertEqual(result.typing.deleteRepeatDelay, 1.5)
         XCTAssertEqual(result.typing.deleteRepeatInterval, 0.03)

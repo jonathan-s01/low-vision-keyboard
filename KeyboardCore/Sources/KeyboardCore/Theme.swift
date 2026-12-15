@@ -152,13 +152,20 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
     public var numberRowGap: Double
     /// An optional line in the middle of that gap.
     public var numberRowDivider: NumberRowDivider
+    /// Points between keys, from 0 to 12.
+    public var keySpacing: Double
+    /// How big the bubble above a pressed key is. Keys can scale it in their own style.
+    public var bubbleSize: KeyPopupSize
 
     public static let standardNumberRowGap = 10.0
+    public static let standardKeySpacing = 4.0
+    public static let keySpacingRange = 0.0...12.0
 
     public init(id: UUID = UUID(), name: String, keyboardBackground: RGBAColor,
                 base: ResolvedKeyStyle, rules: [StyleRule] = [],
                 numberRowGap: Double = Theme.standardNumberRowGap,
-                numberRowDivider: NumberRowDivider = NumberRowDivider()) {
+                numberRowDivider: NumberRowDivider = NumberRowDivider(),
+                keySpacing: Double = Theme.standardKeySpacing, bubbleSize: KeyPopupSize = .medium) {
         self.id = id
         self.name = name
         self.keyboardBackground = keyboardBackground
@@ -166,13 +173,15 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
         self.rules = rules
         self.numberRowGap = numberRowGap
         self.numberRowDivider = numberRowDivider
+        self.keySpacing = keySpacing
+        self.bubbleSize = bubbleSize
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, keyboardBackground, base, rules, numberRowGap, numberRowDivider
+        case id, name, keyboardBackground, base, rules, numberRowGap, numberRowDivider, keySpacing, bubbleSize
     }
 
-    /// Themes saved before the number row gap existed have neither field, and get the standard ones.
+    /// Themes saved before the number row gap, key spacing or bubble size existed get the standard ones.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
@@ -183,6 +192,8 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
         numberRowGap = try values.decodeIfPresent(Double.self, forKey: .numberRowGap) ?? Theme.standardNumberRowGap
         numberRowDivider = try values.decodeIfPresent(NumberRowDivider.self, forKey: .numberRowDivider)
             ?? NumberRowDivider()
+        keySpacing = try values.decodeIfPresent(Double.self, forKey: .keySpacing) ?? Theme.standardKeySpacing
+        bubbleSize = try values.decodeIfPresent(KeyPopupSize.self, forKey: .bubbleSize) ?? .medium
     }
 
     public func style(for key: Key, at position: KeyPosition) -> ResolvedKeyStyle {

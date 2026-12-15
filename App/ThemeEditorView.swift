@@ -33,6 +33,7 @@ struct ThemeEditorView: View {
                         GroupStyleSection(theme: theme, selector: selector,
                                           context: context)
                     }
+                    BubbleSizeSection(theme: theme)
                     ReadabilitySection(theme: theme, context: context)
                     KeyboardBackgroundSection(theme: theme)
                     ChangesSection(theme: theme)
@@ -63,7 +64,7 @@ struct ThemeEditorView: View {
         let layout = KeyCatalog.layout(page: session.page, context: context) ?? .letters
         return VStack(spacing: 8) {
             pagePicker
-            KeyPreview(theme: theme, layout: layout, spacing: typing.keySpacing,
+            KeyPreview(theme: theme, layout: layout, spacing: theme.keySpacing,
                        showsNumberRow: typing.showsNumberRow, labelCase: typing.labelCase,
                        selectedIDs: session.selectedIDs(on: session.page, context: context),
                        onToggle: { session.toggle($0, context: context) })

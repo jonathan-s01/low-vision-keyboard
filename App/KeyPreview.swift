@@ -126,7 +126,7 @@ struct ThemeThumbnail: View {
     var arrangement = LetterArrangement.qwerty
 
     var body: some View {
-        KeyPreview(theme: theme, layout: KeyboardLayout.layout(for: .letters, arrangement: arrangement) ?? .letters, spacing: 3, showsNumberRow: false,
+        KeyPreview(theme: theme, layout: KeyboardLayout.layout(for: .letters, arrangement: arrangement) ?? .letters, spacing: theme.keySpacing, showsNumberRow: false,
                    labelCase: .alwaysCapitals, interactive: false)
             .frame(height: 96)
             .allowsHitTesting(false)

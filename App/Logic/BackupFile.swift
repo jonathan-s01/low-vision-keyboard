@@ -104,10 +104,10 @@ enum BackupFile {
         t.swipeTrailWidth = ThemeFile.clamp(t.swipeTrailWidth, 0...20, fallback: 8)
         t.restDelay = ThemeFile.clamp(t.restDelay, 0.1...1, fallback: 0.35)
         t.heightFraction = ThemeFile.clamp(t.heightFraction, 0.25...0.5, fallback: 0.4)
-        t.keySpacing = ThemeFile.clamp(t.keySpacing, 0...12, fallback: 4)
         t.emojiSize = ThemeFile.clamp(t.emojiSize, 24...80, fallback: 44)
         t.deleteRepeatDelay = ThemeFile.clamp(t.deleteRepeatDelay, 0.2...1.5, fallback: 0.5)
         t.deleteRepeatInterval = ThemeFile.clamp(t.deleteRepeatInterval, 0.03...0.4, fallback: 0.12)
+        t.deleteFastDelay = ThemeFile.clamp(t.deleteFastDelay, 1...6, fallback: 2)
         t.speakLastWordDelay = ThemeFile.clamp(t.speakLastWordDelay, 0.1...1, fallback: 0.25)
         return t
     }

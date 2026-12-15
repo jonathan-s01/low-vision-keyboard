@@ -42,7 +42,9 @@ import Testing
 
 @Test func olderSettingsKeepWorking() throws {
     var settings = KeyboardSettings(savedText: [SavedText(name: "Email", text: "me@example.com")])
-    settings.typing.keySpacing = 9
+    settings.themes[0].keySpacing = 9
+    settings.themes[1].bubbleSize = .large
+    settings.typing.deleteFastDelay = 3
     var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
     var typing = json["typing"] as! [String: Any]
     typing["arrangement"] = nil
@@ -66,14 +68,14 @@ import Testing
     let settings = KeyboardSettings()
     var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
     var typing = json["typing"] as! [String: Any]
-    typing["keyPopupSize"] = nil
     typing["directTouchWithVoiceOver"] = nil
+    typing["deleteFastDelay"] = nil
     typing["speakLastWordDelay"] = nil
     json["typing"] = typing
     let data = try JSONSerialization.data(withJSONObject: json)
-    #expect(String(decoding: data, as: UTF8.self).contains("bubble") == false)
+    #expect(String(decoding: data, as: UTF8.self).contains("deleteFastDelay") == false)
     let loaded = try KeyboardSettings.decoded(from: data)
-    #expect(loaded.typing.keyPopupSize == .medium)
+    #expect(loaded.typing.deleteFastDelay == 2)
     #expect(loaded.typing.directTouchWithVoiceOver == false)
     #expect(loaded.typing.speakLastWordDelay == 0.25)
     #expect(loaded.themes == settings.themes)
@@ -114,4 +116,63 @@ import Testing
     let loaded = try KeyboardSettings.decoded(from: JSONEncoder().encode(settings))
     #expect(loaded.themes[0].numberRowGap == 22)
     #expect(loaded.themes[0].numberRowDivider == NumberRowDivider(isOn: true, color: .white, thickness: 4))
+}
+
+@Test func deleteFastDelayStartsAtTwoSeconds() {
+    #expect(TypingSettings().deleteFastDelay == 2)
+}
+
+@Test func keySpacingAndBubbleSizeLiveInThemes() throws {
+    var settings = KeyboardSettings()
+    #expect(settings.themes.allSatisfy { $0.keySpacing == 4 && $0.bubbleSize == .medium })
+    settings.themes[1].keySpacing = 11
+    settings.themes[1].bubbleSize = .huge
+    let loaded = try KeyboardSettings.decoded(from: JSONEncoder().encode(settings))
+    #expect(loaded.themes[1].keySpacing == 11)
+    #expect(loaded.themes[1].bubbleSize == .huge)
+    #expect(loaded.themes[0].keySpacing == 4)
+    let typing = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.typing)) as! [String: Any]
+    #expect(typing["keySpacing"] == nil && typing["keyPopupSize"] == nil)
+}
+
+@Test func globalSpacingAndBubbleSizeCopyIntoEveryTheme() throws {
+    let settings = KeyboardSettings()
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
+    var themes = json["themes"] as! [[String: Any]]
+    for index in themes.indices {
+        themes[index]["keySpacing"] = nil
+        themes[index]["bubbleSize"] = nil
+    }
+    json["themes"] = themes
+    var typing = json["typing"] as! [String: Any]
+    typing["keySpacing"] = 9.0
+    typing["keyPopupSize"] = "huge"
+    json["typing"] = typing
+    let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: json))
+    #expect(loaded.themes.count == settings.themes.count)
+    #expect(loaded.themes.allSatisfy { $0.keySpacing == 9 && $0.bubbleSize == .huge })
+    // Nothing else changes, and saving then loading again keeps the copied values.
+    #expect(loaded.themes.map(\.name) == settings.themes.map(\.name))
+    let again = try KeyboardSettings.decoded(from: JSONEncoder().encode(loaded))
+    #expect(again == loaded)
+}
+
+@Test func oldSettingsWithoutThemesStillGetTheGlobalLook() throws {
+    let data = Data(#"{"typing":{"keySpacing":2,"keyPopupSize":"small"}}"#.utf8)
+    let loaded = try KeyboardSettings.decoded(from: data)
+    #expect(loaded.themes.count == Theme.starters.count)
+    #expect(loaded.themes.allSatisfy { $0.keySpacing == 2 && $0.bubbleSize == .small })
+}
+
+@Test func aThemesOwnLookBeatsTheOldGlobalValues() throws {
+    var settings = KeyboardSettings()
+    settings.themes[0].keySpacing = 7
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
+    var themes = json["themes"] as! [[String: Any]]
+    themes[1]["keySpacing"] = nil
+    json["themes"] = themes
+    json["typing"] = ["keySpacing": 9.0]
+    let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: json))
+    #expect(loaded.themes[0].keySpacing == 7)
+    #expect(loaded.themes[1].keySpacing == 9)
 }

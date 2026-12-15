@@ -167,8 +167,13 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
         refreshResults()
     }
 
-    func touchRepeatDelete() {
-        query.deleteBackward()
+    func touchRepeatDelete(_ tick: RepeatTick) {
+        // Nothing is left to delete: stop repeating. There is no haptic here, it only concerns the text field.
+        guard !query.text.isEmpty else {
+            touches.stopRepeating()
+            return
+        }
+        if tick.step == .word { query.deleteWord() } else { query.deleteBackward() }
         refreshResults()
     }
 

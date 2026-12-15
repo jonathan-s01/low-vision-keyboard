@@ -100,6 +100,17 @@ public struct SpeechPlanner: Sendable {
         return settings.speaksDeletedCharacters ? [Utterance(word, pitch: .low)] : []
     }
 
+    /// For a word-level delete. Says the deleted word once, in the lower pitch, never each letter.
+    /// Only spaces or punctuation are named instead.
+    public mutating func deletedText(_ removed: String) -> [Utterance] {
+        typedBuffer.removeLast(min(removed.count, typedBuffer.count))
+        guard settings.speaksDeletedCharacters, !removed.isEmpty else { return [] }
+        let word = DeleteRules.word(in: removed)
+        if !word.isEmpty { return [Utterance(word, pitch: .low)] }
+        let names = removed.prefix(3).map { CharacterNames.spokenName(for: String($0)) }
+        return [Utterance(names.joined(separator: " "), pitch: .low)]
+    }
+
     /// Our own record is always up to date, while iOS can lag behind fast typing. So it wins
     /// whenever it holds the start of the word.
     private func finishedWord(context: String) -> String {

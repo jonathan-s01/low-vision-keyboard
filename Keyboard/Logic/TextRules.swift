@@ -167,6 +167,11 @@ struct SearchQuery: Equatable {
         if !text.isEmpty { text.removeLast() }
     }
 
+    /// Removes the last word and any spaces after it, like a long hold on delete.
+    mutating func deleteWord() {
+        text.removeLast(DeleteRules.wordSpan(before: text).count)
+    }
+
     mutating func clear() { text = "" }
 }
 

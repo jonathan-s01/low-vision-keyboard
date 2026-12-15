@@ -123,6 +123,39 @@ final class LogicTests: XCTestCase {
         XCTAssertGreaterThan(policy.cursorDelay, policy.restDelay)
     }
 
+    func testFastDeleteComesAfterRepeatingStarts() {
+        var typing = TypingSettings()
+        typing.restDelay = 0.35
+        typing.deleteRepeatDelay = 0.5
+        typing.deleteFastDelay = 2
+        var policy = TouchPolicy(typing)
+        XCTAssertEqual(policy.deleteRepeatStart, 0.5, accuracy: 0.001)
+        XCTAssertEqual(policy.deleteWordsAfterRepeatStart, 1.5, accuracy: 0.001)
+        // Never sooner than half a second of letters, however the thresholds are set.
+        typing.deleteFastDelay = 0.2
+        policy = TouchPolicy(typing)
+        XCTAssertEqual(policy.deleteWordsAfterRepeatStart, 0.5, accuracy: 0.001)
+        // Typing on touch repeats from the repeat delay itself.
+        typing.typesOnTouch = true
+        typing.deleteRepeatDelay = 0.3
+        typing.deleteFastDelay = 1
+        policy = TouchPolicy(typing)
+        XCTAssertEqual(policy.deleteRepeatStart, 0.3, accuracy: 0.001)
+        XCTAssertEqual(policy.deleteWordsAfterRepeatStart, 0.7, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(policy.deleteWordInterval, 0.3)
+    }
+
+    func testSearchQueryWordDelete() {
+        var query = SearchQuery()
+        "red car ".forEach { query.type(String($0)) }
+        query.deleteWord()
+        XCTAssertEqual(query.text, "red ")
+        query.deleteWord()
+        XCTAssertEqual(query.text, "")
+        query.deleteWord()
+        XCTAssertEqual(query.text, "")
+    }
+
     func testMovedFar() {
         XCTAssertTrue(TouchRules.movedFar(from: .zero, to: CGPoint(x: 21, y: 0), keyWidth: 40))
         XCTAssertFalse(TouchRules.movedFar(from: .zero, to: CGPoint(x: 15, y: 0), keyWidth: 40))
@@ -351,14 +384,66 @@ final class LogicTests: XCTestCase {
         }
     }
 
-    func testPopupShrinksAboveTopRowInsteadOfCoveringIt() {
-        // A preview strip above the keys gives room for a shorter bubble that is still above the key.
+    func testPopupGoesAboveTopRowOverTheStrip() {
+        // A 340 point keyboard: a 54 point strip, then a number row key. The bubble draws over the strip.
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 340)
+        for (x, size) in [(100.0, KeyPopupSize.small), (100, .medium), (100, .large), (2, .medium), (352, .large)] {
+            let key = CGRect(x: x, y: 56, width: 36, height: 54)
+            let frame = PopupRules.frame(for: key, in: bounds, size: size)
+            XCTAssertTrue(bounds.contains(frame), "\(size) at \(x)")
+            XCTAssertLessThanOrEqual(frame.maxY, key.minY, "above the key")
+            XCTAssertFalse(frame.intersects(key))
+            XCTAssertGreaterThanOrEqual(frame.minY, bounds.minY)
+            XCTAssertGreaterThanOrEqual(frame.height, PopupRules.smallestAboveHeight)
+        }
+    }
+
+    func testPopupUsesTheLargestSizeThatFitsAbove() {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 400)
+        let wide = CGRect(x: 100, y: 200, width: 36, height: 50)
+        let large = PopupRules.frame(for: wide, in: bounds, size: .large)
+        XCTAssertEqual(large.height, 110, accuracy: 0.01, "plenty of room keeps the chosen size")
+        // Room for medium (80 high) but not large (110 high): medium is used.
+        let tight = CGRect(x: 100, y: 90, width: 36, height: 50)
+        let medium = PopupRules.frame(for: tight, in: bounds, size: .medium)
+        let fitted = PopupRules.frame(for: tight, in: bounds, size: .large)
+        XCTAssertEqual(fitted, medium)
+        XCTAssertLessThan(fitted.height, large.height)
+        XCTAssertLessThanOrEqual(fitted.maxY, tight.minY)
+        // Room only for small: a large choice falls to small, and medium does too.
+        let tighter = CGRect(x: 100, y: 76, width: 36, height: 50)
+        XCTAssertEqual(PopupRules.frame(for: tighter, in: bounds, size: .large),
+                       PopupRules.frame(for: tighter, in: bounds, size: .small))
+        XCTAssertEqual(PopupRules.frame(for: tighter, in: bounds, size: .medium),
+                       PopupRules.frame(for: tighter, in: bounds, size: .small))
+        // A small choice never grows to a larger size.
+        XCTAssertLessThanOrEqual(PopupRules.frame(for: wide, in: bounds, size: .small).height,
+                                 PopupRules.frame(for: wide, in: bounds, size: .medium).height)
+    }
+
+    func testPopupFillsTheRoomAboveWhenNoSizeFits() {
         let bounds = CGRect(x: 0, y: 0, width: 390, height: 300)
         let key = CGRect(x: 100, y: 60, width: 36, height: 50)
         let frame = PopupRules.frame(for: key, in: bounds)
         XCTAssertLessThanOrEqual(frame.maxY, key.minY)
         XCTAssertGreaterThanOrEqual(frame.minY, 0)
         XCTAssertGreaterThanOrEqual(frame.height, 50)
+        XCTAssertEqual(frame.minY, 0, accuracy: 0.01, "uses all the room above")
+    }
+
+    func testPopupGoesBesideOnlyWithNoRoomAbove() {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 300)
+        let hidden = CGRect(x: 100, y: 30, width: 36, height: 50) // strip hidden: little room above
+        let frame = PopupRules.frame(for: hidden, in: bounds)
+        XCTAssertTrue(bounds.contains(frame))
+        XCTAssertFalse(frame.intersects(hidden))
+        XCTAssertGreaterThan(frame.minY, 0)
+        XCTAssertGreaterThanOrEqual(frame.minX, hidden.maxX, "beside the key, on the side with more room")
+        // Just enough room above keeps it above.
+        let enough = CGRect(x: 100, y: PopupRules.smallestAboveHeight + 6, width: 36, height: 50)
+        XCTAssertLessThanOrEqual(PopupRules.frame(for: enough, in: bounds).maxY, enough.minY)
+        let short = CGRect(x: 100, y: PopupRules.smallestAboveHeight + 5, width: 36, height: 50)
+        XCTAssertFalse(PopupRules.frame(for: short, in: bounds).minY <= 0 && PopupRules.frame(for: short, in: bounds).maxY <= short.minY)
     }
 
     func testPopupSizesGrow() {

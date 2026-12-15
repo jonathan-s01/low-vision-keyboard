@@ -56,13 +56,13 @@ final class ThemeOperationsTests: XCTestCase {
 
     func testAdoptingKeyboardChoicesKeepsEdits() {
         var current = KeyboardSettings()
-        current.typing.keySpacing = 9
+        current.typing.emojiSize = 60
         var disk = KeyboardSettings()
         disk.activeThemeID = Theme.starters[2].id
-        disk.typing.keySpacing = 1
+        disk.typing.emojiSize = 30
         let merged = SettingsMerge.adoptingKeyboardChoices(from: disk, into: current)
         XCTAssertEqual(merged.activeThemeID, Theme.starters[2].id)
-        XCTAssertEqual(merged.typing.keySpacing, 9)
+        XCTAssertEqual(merged.typing.emojiSize, 60)
         disk.activeThemeID = UUID()
         XCTAssertEqual(SettingsMerge.adoptingKeyboardChoices(from: disk, into: current).activeThemeID,
                        current.activeThemeID)

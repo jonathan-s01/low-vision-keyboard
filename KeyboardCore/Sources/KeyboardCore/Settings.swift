@@ -77,16 +77,16 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var showsPreviewStrip = true
     /// A large copy of the pressed key, drawn above the finger.
     public var showsKeyPopup = true
-    public var keyPopupSize = KeyPopupSize.medium
     /// With VoiceOver on, hands touches straight to the keys so typing and swiping work as with
     /// VoiceOver off. The keyboard's own speech then says the keys.
     public var directTouchWithVoiceOver = false
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
-    public var keySpacing = 4.0
     public var emojiSize = 44.0
     public var deleteRepeatDelay = 0.5
     public var deleteRepeatInterval = 0.12
+    /// How long delete is held, counted from the first touch, before it deletes a word at a time.
+    public var deleteFastDelay = 2.0
     /// How long the More key is held before it says the last word, in seconds.
     public var speakLastWordDelay = 0.25
     public var keySounds = false
@@ -134,9 +134,26 @@ public struct KeyboardSettings: Codable, Hashable, Sendable {
     /// update never throws away older settings.
     public static func decoded(from data: Data) throws -> KeyboardSettings {
         let standard = try JSONSerialization.jsonObject(with: JSONEncoder().encode(KeyboardSettings()))
-        let saved = try JSONSerialization.jsonObject(with: data)
+        let saved = movingKeyLookIntoThemes(try JSONSerialization.jsonObject(with: data), standard: standard)
         let merged = try JSONSerialization.data(withJSONObject: merge(saved, over: standard))
         return try JSONDecoder().decode(KeyboardSettings.self, from: merged)
+    }
+
+    /// Key spacing and bubble size used to be typing settings shared by every theme. Files from then
+    /// copy the person's values into every theme that has none of its own, so nothing they see changes.
+    private static func movingKeyLookIntoThemes(_ saved: Any, standard: Any) -> Any {
+        guard var root = saved as? [String: Any], let typing = root["typing"] as? [String: Any] else { return saved }
+        var legacy: [String: Any] = [:]
+        if let spacing = typing["keySpacing"] as? NSNumber { legacy["keySpacing"] = spacing }
+        if let size = typing["keyPopupSize"] as? String { legacy["bubbleSize"] = size }
+        guard !legacy.isEmpty else { return saved }
+        if let themes = root["themes"] as? [[String: Any]] {
+            root["themes"] = themes.map { $0.merging(legacy) { own, _ in own } }
+        } else if let themes = (standard as? [String: Any])?["themes"] as? [[String: Any]] {
+            // No themes saved, so the starting ones are used, with the person's old values.
+            root["themes"] = themes.map { $0.merging(legacy) { _, old in old } }
+        }
+        return root
     }
 
     private static func merge(_ saved: Any, over standard: Any) -> Any {

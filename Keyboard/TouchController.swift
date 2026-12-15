@@ -8,7 +8,7 @@ protocol TouchControllerDelegate: AnyObject {
     /// The finger rested on a key or slid to a new one while exploring.
     func touchAnnounce(_ key: PlacedKey)
     func touchCommit(_ key: PlacedKey)
-    func touchRepeatDelete()
+    func touchRepeatDelete(_ tick: RepeatTick)
     func touchSwipe(_ points: [CGPoint], finished: Bool)
     func touchSwipeCancelled()
     func touchCursorBegan()
@@ -45,6 +45,7 @@ final class TouchController {
         var cursorAnchor: CGFloat = 0
         let rest = HoldTimer()
         let hold = HoldTimer()
+        let repeater = DeleteRepeater()
 
         init(start: CGPoint, key: PlacedKey) {
             self.start = start
@@ -200,6 +201,7 @@ final class TouchController {
     private func stop(_ session: Session) {
         session.rest.cancel()
         session.hold.cancel()
+        session.repeater.stop()
     }
 
     private func remove(_ id: ObjectIdentifier) {
@@ -292,8 +294,14 @@ final class TouchController {
 
     private func startRepeat(_ session: Session) {
         session.didRepeat = true
-        delegate?.touchRepeatDelete()
-        session.hold.every(policy.deleteRepeatInterval) { [weak self] in self?.delegate?.touchRepeatDelete() }
+        session.repeater.start(policy: policy, usesWords: true) { [weak self] tick in
+            self?.delegate?.touchRepeatDelete(tick)
+        }
+    }
+
+    /// The text ran out. Fingers stay down, but nothing repeats, and lifting types nothing.
+    func stopRepeating() {
+        for session in sessions.values { session.repeater.stop() }
     }
 
     private func publishPressed() {

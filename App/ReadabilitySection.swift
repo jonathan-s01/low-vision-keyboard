@@ -74,8 +74,17 @@ struct KeyboardBackgroundSection: View {
                            supportsOpacity: false) { colour in
                 model.updateTheme(theme.id, coalescing: "keyboardBackground") { $0.keyboardBackground = colour }
             }
+            SettingSlider(title: "Space between keys",
+                          valueText: theme.keySpacing == 0 ? "No space" : "\(Int(theme.keySpacing)) points",
+                          detail: "Used by this theme only, on every page.",
+                          value: Binding(get: { theme.keySpacing },
+                                         set: { value in
+                                             model.updateTheme(theme.id, coalescing: "keySpacing") { $0.keySpacing = value }
+                                         }),
+                          range: Theme.keySpacingRange, step: 1,
+                          onEditing: { $0 ? model.beginGesture() : model.endGesture() })
         } header: {
-            Text("Keyboard background")
+            Text("Keyboard background and spacing")
         }
         numberRowSection
     }
@@ -116,6 +125,32 @@ struct KeyboardBackgroundSection: View {
             Text("Number row")
         } footer: {
             Text("This only shows when the extra row of numbers is on in Typing.")
+        }
+    }
+}
+
+/// How big the bubble above a pressed key is, for the whole theme. Chosen keys can scale it
+/// in the Bubble part of their own style.
+struct BubbleSizeSection: View {
+    let theme: Theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Picker("Bubble size, whole theme", selection: Binding(
+                get: { theme.bubbleSize },
+                set: { value in model.updateTheme(theme.id) { $0.bubbleSize = value } })) {
+                ForEach(KeyPopupSize.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .frame(minHeight: 44)
+            Text(theme.bubbleSize == .huge
+                 ? "Huge is about three keys wide and most of the keyboard high. It appears beside your finger so it never hides the key you are pressing."
+                 : "The bubble appears above the key. On the top row it may draw over the large preview strip. If the size doesn't fit above a key, the largest size that does is used.")
+                .font(.footnote).foregroundStyle(.secondary)
+        } header: {
+            Text("Bubble, whole theme")
+        } footer: {
+            Text("The bubble is the large copy of a key that appears while you press it. Turn it on or off in Typing. To change one group of keys, choose them above, then use the Bubble part of their style.")
         }
     }
 }

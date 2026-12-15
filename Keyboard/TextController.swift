@@ -38,7 +38,7 @@ final class TextController {
     }
 
     private enum PendingMove {
-        case named(CursorMove)
+        case named(CursorMove, repeating: Bool)
         case slide(Int)
     }
 
@@ -47,6 +47,11 @@ final class TextController {
     var onSpeak: (([Utterance]) -> Void)?
     var onChange: (() -> Void)?
     var onNextKeyboard: (() -> Void)?
+    /// Delete or a cursor move ran into the start or end of the text. Called once, so the caller
+    /// can stop repeating and play the "end" feedback.
+    var onEdge: (() -> Void)?
+    /// A repeating delete really removed something, so the caller can give its haptic.
+    var onRepeatDeleted: (() -> Void)?
     /// Nil until the word list has loaded. Asking for it starts the load.
     var correctorProvider: () -> Autocorrector? = { nil }
     var neighborsProvider: () -> [Character: Set<Character>] = { [:] }
@@ -71,6 +76,11 @@ final class TextController {
     private var lastMoveSnapshot: ContextSnapshot?
     private var lastMoveTime: TimeInterval = 0
     private var deferredMove: PendingMove?
+    private var deleteView: (observed: String?, expected: String?, time: TimeInterval)?
+    private var stuck: (snapshot: ContextSnapshot, since: TimeInterval)?
+    private var startReported = false
+    private var moveEdgeReported = false
+    private var slideEdgeReported = false
     private let moveTimer = HoldTimer()
     private static let tailLength = 12
     private static let moveWait: TimeInterval = 0.25
@@ -93,6 +103,16 @@ final class TextController {
         enqueue { [self] in performDelete() }
     }
 
+    /// One repeat of a held delete. A character at a time, or a word once the hold is long enough.
+    /// At the start of the text it removes nothing, says nothing and reports the edge once.
+    func repeatDelete(_ step: DeleteStep, isFirst: Bool) {
+        enqueue { [self] in
+            if isFirst { startReported = false }
+            guard !startReported else { return }
+            performDelete(step: step, repeating: true)
+        }
+    }
+
     func type(_ text: String) {
         enqueue { [self] in typeCharacter(text) }
     }
@@ -111,8 +131,14 @@ final class TextController {
         }
     }
 
-    func move(_ move: CursorMove) {
-        enqueue { [self] in requestMove(.named(move)) }
+    /// `repeating` is for a held arrow, which stops at the edge of the text.
+    func move(_ move: CursorMove, repeating: Bool = false) {
+        enqueue { [self] in requestMove(.named(move, repeating: repeating)) }
+    }
+
+    /// A new drag on the space bar starts, so reaching an edge can be told again.
+    func slideBegan() {
+        enqueue { [self] in slideEdgeReported = false }
     }
 
     /// Sliding on the space bar: a number of characters, negative for left.
@@ -289,12 +315,14 @@ final class TextController {
         afterEdit()
     }
 
-    private func performDelete() {
+    private func performDelete(step: DeleteStep = .character, repeating: Bool = false) {
         if let record = correction {
+            if repeating { onRepeatDeleted?() }
             restore(record)
             return
         }
         if settings.typing.deleteRemovesSwipedWord, let record = swipe {
+            if repeating { onRepeatDeleted?() }
             ensureTail()
             tracker.noteEdit(at: now())
             for _ in record.word { proxy.deleteBackward() }
@@ -306,13 +334,66 @@ final class TextController {
             return
         }
         ensureTail()
+        let observed = proxy.documentContextBeforeInput
+        let before = believedBefore(observed: observed)
+        if repeating, isAtStart(before: before) {
+            startReported = true
+            onEdge?()
+            return
+        }
+        if repeating { onRepeatDeleted?() }
+        var span = ""
+        if step == .word {
+            // Without any text to measure, a word delete falls back to one character.
+            span = DeleteRules.wordSpan(before: (before?.isEmpty == false ? before : tail) ?? "")
+        }
         tracker.noteEdit(at: now())
-        onSpeak?(planner.deletedBackward(contextBefore: proxy.documentContextBeforeInput))
-        proxy.deleteBackward()
-        removeFromTail(1)
+        if !span.isEmpty {
+            for _ in span { proxy.deleteBackward() }
+            onSpeak?(planner.deletedText(span))
+            removeFromTail(span.count)
+            noteDeleted(count: span.count, believed: before, observed: observed)
+        } else {
+            onSpeak?(planner.deletedBackward(contextBefore: before))
+            proxy.deleteBackward()
+            removeFromTail(1)
+            noteDeleted(count: 1, believed: before, observed: observed)
+        }
         clearTransient()
         lastWasSpace = false
         afterEdit()
+    }
+
+    /// The text before the cursor, allowing for iOS being a moment behind our own deletes.
+    private func believedBefore(observed: String?) -> String? {
+        if let view = deleteView, now() - view.time < Self.moveWait, observed == view.observed {
+            return view.expected
+        }
+        return observed
+    }
+
+    private func noteDeleted(count: Int, believed: String?, observed: String?) {
+        deleteView = (observed, believed.map { String($0.dropLast(count)) }, now())
+    }
+
+    /// True only when we are sure nothing is left before the cursor. Apps that hide their text
+    /// never count, so holding delete still works there.
+    private func isAtStart(before: String?) -> Bool {
+        if let before, !before.isEmpty {
+            stuck = nil
+            return false
+        }
+        let proxy = self.proxy
+        if !proxy.hasText { return true }
+        // iOS sometimes shows nothing before the cursor at the start of a paragraph, so an empty
+        // view alone proves nothing. If a delete changed nothing for a moment, there is no more.
+        let snapshot = ContextSnapshot(before: before, after: proxy.documentContextAfterInput)
+        guard snapshot.after?.isEmpty == false else { return false }
+        if let current = stuck, current.snapshot == snapshot {
+            return now() - current.since >= Self.moveWait
+        }
+        stuck = (snapshot, now())
+        return false
     }
 
     /// Types text and says it. `spokenFix` swaps the typed word for the corrected one in what is said.
@@ -492,9 +573,10 @@ final class TextController {
         let after = proxy.documentContextAfterInput
         let hasContext = before != nil || after != nil
         var offset = 0
+        var slideShortfall = false
         var utterance: Utterance?
         switch request {
-        case .named(let move):
+        case .named(let move, _):
             let passed = CursorMovement.passedText(for: move, before: before ?? "", after: after ?? "")
             offset = CursorOffset.value(for: move, passed: passed, hasContext: hasContext)
             if hasContext {
@@ -506,12 +588,29 @@ final class TextController {
             let count = abs(steps)
             let passed = forward ? String((after ?? "").prefix(count)) : String((before ?? "").suffix(count))
             offset = hasContext ? CursorOffset.slide(forward: forward, passed: passed) : steps
+            slideShortfall = hasContext && passed.count < count
             if hasContext {
                 utterance = CursorSpeech.slideUtterance(forward: forward, passed: passed, speech: settings.speech)
             }
         }
         lastMoveSnapshot = ContextSnapshot(before: before, after: after)
         lastMoveTime = now()
+        var reachedEdge = false
+        switch request {
+        case .named(_, let repeating):
+            if offset != 0 || !repeating { moveEdgeReported = false }
+            if repeating, hasContext, offset == 0, !moveEdgeReported {
+                moveEdgeReported = true
+                reachedEdge = true
+            }
+        case .slide:
+            if slideShortfall {
+                if !slideEdgeReported { reachedEdge = true }
+                slideEdgeReported = true
+            } else {
+                slideEdgeReported = false
+            }
+        }
         if offset != 0 {
             tracker.noteEdit(at: now())
             proxy.adjustTextPosition(byCharacterOffset: offset)
@@ -519,6 +618,7 @@ final class TextController {
         forgetPosition()
         if let utterance { onSpeak?([utterance]) }
         afterEdit()
+        if reachedEdge { onEdge?() }
     }
 
     // MARK: State
@@ -534,6 +634,8 @@ final class TextController {
         wordIsSwiped = false
         wordIsName = false
         tail = nil
+        deleteView = nil
+        stuck = nil
         lastWasSpace = false
     }
 

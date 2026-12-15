@@ -65,6 +65,7 @@ struct TouchPolicy: Equatable {
     var restDelay: Double
     var deleteRepeatDelay: Double
     var deleteRepeatInterval: Double
+    var deleteFastDelay: Double
     var speakLastWordDelay: Double
 
     init(_ typing: TypingSettings) {
@@ -73,6 +74,7 @@ struct TouchPolicy: Equatable {
         restDelay = max(typing.restDelay, 0.1)
         deleteRepeatDelay = max(typing.deleteRepeatDelay, 0.1)
         deleteRepeatInterval = max(typing.deleteRepeatInterval, 0.03)
+        deleteFastDelay = max(typing.deleteFastDelay, 0.2)
         speakLastWordDelay = max(typing.speakLastWordDelay, 0.1)
     }
 
@@ -80,6 +82,13 @@ struct TouchPolicy: Equatable {
     var accentDelay: Double { restDelay + 0.5 }
     var cursorDelay: Double { restDelay + 0.4 }
     var deleteHoldDelay: Double { max(deleteRepeatDelay, restDelay + 0.1) }
+    /// When repeating starts, counted from the first touch.
+    var deleteRepeatStart: Double { typesOnTouch ? deleteRepeatDelay : deleteHoldDelay }
+    /// How long after repeating starts delete switches to whole words.
+    var deleteWordsAfterRepeatStart: Double {
+        DeleteRules.fastThreshold(requested: deleteFastDelay, repeatStart: deleteRepeatStart) - deleteRepeatStart
+    }
+    var deleteWordInterval: Double { DeleteRules.wordInterval(characterInterval: deleteRepeatInterval) }
 }
 
 enum TouchRules {

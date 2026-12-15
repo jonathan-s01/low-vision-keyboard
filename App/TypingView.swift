@@ -69,23 +69,13 @@ struct TypingView: View {
                               valueText: "\(Int((typing.heightFraction * 100).rounded())) percent of the screen height",
                               detail: "Up to about half the screen.",
                               value: model.binding(\.typing.heightFraction), range: 0.25...0.5, step: 0.01)
-                SettingSlider(title: "Space between keys",
-                              valueText: "\(Int(typing.keySpacing)) points",
-                              value: model.binding(\.typing.keySpacing), range: 0...12, step: 1)
                 SettingSlider(title: "Emoji size",
                               valueText: "\(Int(typing.emojiSize)) points",
                               value: model.binding(\.typing.emojiSize), range: 24...80, step: 2)
                 SettingToggle(title: "Show a bubble above the pressed key",
                               detail: "A big copy of the key appears above it while you press it.",
                               isOn: model.binding(\.typing.showsKeyPopup))
-                Picker("Bubble size", selection: model.binding(\.typing.keyPopupSize)) {
-                    ForEach(KeyPopupSize.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                }
-                .frame(minHeight: 44)
-                .disabled(!typing.showsKeyPopup)
-                Text(typing.keyPopupSize == .huge
-                     ? "Huge is about three keys wide and most of the keyboard high. It appears beside your finger so it never hides the key you are pressing. You can change the size, colours and border of the bubble for chosen keys in the theme editor."
-                     : "You can change the size, colours and border of the bubble for chosen keys in the theme editor.")
+                Text("The size of the bubble, and the space between keys, are set for each theme in the theme editor.")
                     .font(.footnote).foregroundStyle(.secondary)
                 SettingToggle(title: "Extra row of numbers",
                               detail: "Adds a number row above the letters.",
@@ -106,6 +96,10 @@ struct TypingView: View {
                               valueText: seconds(typing.deleteRepeatInterval),
                               detail: "A smaller number deletes faster.",
                               value: model.binding(\.typing.deleteRepeatInterval), range: 0.03...0.4, step: 0.01)
+                SettingSlider(title: "Wait before delete removes whole words",
+                              valueText: seconds(typing.deleteFastDelay),
+                              detail: "Hold delete this long, counted from when you first touch it, and it switches from one letter at a time to one whole word at a time. Each word is spoken as it goes. Release to stop. Words repeat a little slower than letters, so you can follow them.",
+                              value: model.binding(\.typing.deleteFastDelay), range: 1...6, step: 0.25)
             } header: {
                 Text("Delete key")
             }

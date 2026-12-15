@@ -12,35 +12,53 @@ enum PopupRules {
         }
     }
 
+    /// The smallest bubble worth drawing above a key, in points. Anything shorter goes beside the key.
+    static let smallestAboveHeight: CGFloat = 36
+
     /// Where the key bubble goes, in the same space as `key` and `bounds`.
     ///
-    /// Normally it sits above the key. When there is no room above, it shrinks to the room there
-    /// is, and if even that is too small it goes beside the key. The huge size is different: it is
+    /// `bounds` is the whole keyboard, including the preview strip, so a bubble over a top row key
+    /// may draw over the strip. iOS only stops drawing above the keyboard's own top edge.
+    ///
+    /// Normally it sits above the key at the chosen size. When that doesn't fit, it tries each smaller
+    /// size in turn and uses the largest that fits above the key. If even the smallest doesn't, it
+    /// fills the room above the key when there are at least `smallestAboveHeight` points. Only
+    /// when there is less than that does it go beside the key. The huge size is different: it is
     /// about three keys wide and most of the keyboard high, so it goes to the side of the finger
     /// where there is more room and never covers the pressed key. The result is always inside `bounds`.
     /// - Parameter scale: a per-key multiplier on the chosen size.
     static func frame(for key: CGRect, in bounds: CGRect, size: KeyPopupSize = .medium,
                       scale: CGFloat = 1, gap: CGFloat = 6) -> CGRect {
         let factor = min(max(scale, 0.5), 2)
-        let shape = proportions(size)
         if size == .huge { return hugeFrame(for: key, in: bounds, factor: factor, gap: gap) }
-        let width = min(max(key.width * shape.width, shape.minWidth) * factor, bounds.width)
-        var height = min(max(key.height * shape.height, shape.minHeight) * factor, bounds.height)
-        var frame = CGRect(x: key.midX - width / 2, y: key.minY - gap - height, width: width, height: height)
-        if frame.minY < bounds.minY {
-            let room = key.minY - gap - bounds.minY
-            if room >= max(key.height, 44) {
-                // Still a real bubble above the key, only shorter.
-                height = room
-                frame = CGRect(x: frame.minX, y: bounds.minY, width: width, height: height)
-            } else {
-                // Beside the key, level with it, on the side with more room.
-                let placeRight = key.midX < bounds.midX
-                let x = placeRight ? key.maxX + gap : key.minX - gap - width
-                frame = CGRect(x: x, y: key.midY - height / 2, width: width, height: height)
-            }
+        let sizes: [KeyPopupSize] = [.large, .medium, .small]
+        let tryOrder = sizes.drop { $0 != size }
+        for candidate in tryOrder {
+            let frame = natural(candidate, for: key, in: bounds, factor: factor, gap: gap)
+            if frame.minY >= bounds.minY { return clamped(frame, in: bounds) }
         }
-        return clamped(frame, in: bounds)
+        let room = key.minY - gap - bounds.minY
+        let smallest = natural(.small, for: key, in: bounds, factor: factor, gap: gap)
+        if room >= smallestAboveHeight {
+            // Still a real bubble above the key, only shorter than any standard size.
+            let frame = CGRect(x: smallest.minX, y: bounds.minY, width: smallest.width, height: room)
+            return clamped(frame, in: bounds)
+        }
+        // Beside the key, level with it, on the side with more room, at the chosen size.
+        let chosen = natural(size, for: key, in: bounds, factor: factor, gap: gap)
+        let placeRight = key.midX < bounds.midX
+        let x = placeRight ? key.maxX + gap : key.minX - gap - chosen.width
+        return clamped(CGRect(x: x, y: key.midY - chosen.height / 2, width: chosen.width, height: chosen.height),
+                       in: bounds)
+    }
+
+    /// The bubble of one size, straight above the key, even if that runs off the top.
+    private static func natural(_ size: KeyPopupSize, for key: CGRect, in bounds: CGRect, factor: CGFloat,
+                                gap: CGFloat) -> CGRect {
+        let shape = proportions(size)
+        let width = min(max(key.width * shape.width, shape.minWidth) * factor, bounds.width)
+        let height = min(max(key.height * shape.height, shape.minHeight) * factor, bounds.height)
+        return CGRect(x: key.midX - width / 2, y: key.minY - gap - height, width: width, height: height)
     }
 
     private static func hugeFrame(for key: CGRect, in bounds: CGRect, factor: CGFloat, gap: CGFloat) -> CGRect {

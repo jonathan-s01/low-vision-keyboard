@@ -23,13 +23,13 @@ struct GroupStyleSection: View {
                 colourRow("Bubble colour", \.effectiveBubbleBackground, key: "bubbleBackground") { KeyStyle(bubbleBackground: $0) }
                 colourRow("Bubble border colour", \.effectiveBubbleBorder, key: "bubbleBorder") { KeyStyle(bubbleBorder: $0) }
                 colourRow("Bubble text colour", \.effectiveBubbleText, key: "bubbleText") { KeyStyle(bubbleText: $0) }
-                slider("Bubble size", \.effectiveBubbleScale, range: 0.5...2, step: 0.05, key: "bubbleScale",
-                       text: { "\(Int(($0 * 100).rounded())) percent of the keyboard's bubble size" },
+                slider("Bubble size for these keys", \.effectiveBubbleScale, range: 0.5...2, step: 0.05, key: "bubbleScale",
+                       text: { "\(Int(($0 * 100).rounded())) percent of the theme's bubble size" },
                        patch: { KeyStyle(bubbleScale: $0) })
             } header: {
                 Text("Bubble for \(selector.title)")
             } footer: {
-                Text("The bubble is the large copy of a key that appears above it while you press it. Turn it on in Typing, where you can also make every bubble huge.")
+                Text("The bubble is the large copy of a key that appears above it while you press it. Turn it on in Typing. The size for the whole theme is set in the Bubble section below.")
             }
         }
     }

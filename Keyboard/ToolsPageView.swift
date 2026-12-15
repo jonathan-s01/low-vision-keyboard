@@ -6,7 +6,7 @@ import UIKit
 /// It scrolls when the screen is too short for every 48 point target.
 @MainActor
 final class ToolsPageView: UIView {
-    var onMove: ((CursorMove) -> Void)?
+    var onMove: ((CursorMove, _ repeating: Bool) -> Void)?
     var onReadSentence: (() -> Void)?
     var onReadAll: (() -> Void)?
     var onTheme: ((UUID) -> Void)?
@@ -69,11 +69,12 @@ final class ToolsPageView: UIView {
         let button = KeyButton(title: title, spoken: spoken)
         button.accessibilityHint = hint
         if shouldRepeat {
-            let action = RepeatAction { [weak self] in self?.onMove?(move) }
+            let action = RepeatAction(onTap: { [weak self] in self?.onMove?(move, false) },
+                                      onRepeat: { [weak self] _ in self?.onMove?(move, true) })
             action.attach(to: button)
             repeats.append(action)
         } else {
-            button.addAction(UIAction { [weak self] _ in self?.onMove?(move) }, for: .touchUpInside)
+            button.addAction(UIAction { [weak self] _ in self?.onMove?(move, false) }, for: .touchUpInside)
         }
         return button
     }
@@ -105,6 +106,11 @@ final class ToolsPageView: UIView {
     func cancelTimers() {
         bar.cancelTimers()
         repeats.forEach { $0.cancel() }
+    }
+
+    func stopRepeating() {
+        bar.stopRepeating()
+        repeats.forEach { $0.stopRepeating() }
     }
 
     override func layoutSubviews() {

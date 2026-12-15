@@ -44,9 +44,9 @@ Each key can have its own:
 - label size
 - corner roundness
 
-The whole keyboard has a background, a height, and a gap size between keys.
+The whole keyboard has a height. Each theme has its own background, key spacing (0 to 12 points, 4 by default) and bubble size. Older settings files carried one spacing and one bubble size for every theme, and loading one copies those values into every theme, so nothing looks different after an update.
 
-Each key can also style its bubble, the large copy that appears above it while it is pressed: bubble colour, border colour, text colour and a size multiplier. These use the same groups and rules as everything else, in a "Bubble" part of the style editor.
+Each key can also style its bubble, the large copy that appears above it while it is pressed: bubble colour, border colour, text colour and a size multiplier. These use the same groups and rules as everything else, in a "Bubble" part of the style editor. The theme's own bubble size (small, medium, large or huge) is chosen in a Bubble section of the theme editor, next to those per-key settings.
 
 The extra number row is kept visibly apart from the letters. Each theme has a gap size (10 points by default) and an optional divider line with its own colour and thickness, drawn in the gap. Both show in the app's preview.
 
@@ -91,7 +91,8 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 - Automatic capitals and double space for a period, both optional.
 - Holding a letter shows accents as large choices inside the keyboard.
 - Holding space and sliding moves the cursor.
-- Adjustable delete repeat delay and hold time.
+- Adjustable delete repeat delay, hold time and repeat speed, and a second threshold (Typing settings, 1 to 6 seconds, 2 by default, counted from first touch and never sooner than half a second after repeating starts). Before it, a held delete removes one character per repeat. After it, each repeat removes one whole word, with any spaces or punctuation after it (a line break is removed on its own), at a steady pace of 0.3 to 0.6 seconds that follows the repeat speed. Whole words were chosen over a faster repeat because the pace stays predictable, the person can stop on a word boundary, and each deleted word is spoken whole in the lower pitch, not letter by letter. Lifting the finger stops it, and at most one word too many goes.
+- Holding delete (or an arrow held on the More page) stops repeating when nothing is left before the cursor, and plays one longer, stronger "end" haptic (a warning-style notification haptic, only with Full Access and haptics on) once. No more key haptics or delete speech after that. "Nothing left" is judged only when it is sure: the text field is empty, or iOS shows nothing before the cursor and the text around the cursor stays unchanged for a quarter of a second. Apps that hide their text never trigger it, so delete keeps working there. Dragging on the space bar gives the same end haptic once when the cursor reaches the start or end of the text iOS shows, and again only after the cursor has moved off the edge.
 - The return key's label follows the text field, such as "search" or "send".
 - A next keyboard key appears whenever iOS asks for one, between 123 and emoji.
 - Autocorrect is optional and runs when a word is finished. Delete straight after a correction brings back what was typed. It uses a free component if one fits.
@@ -117,7 +118,7 @@ This is essential, because Jonathan uses it constantly. It is in the first relea
 
 An optional strip at the top of the keyboard. It shows the current word in large text and the key under the finger. It uses the theme's colours and can be turned off to save height.
 
-A separate option shows a bubble, a large copy of the pressed key, above the finger, inside the keyboard. It draws over the strip when there is no room above a top row key, shrinks before it moves, and goes beside the key only as a last resort. It never takes touches. A global choice sets its size: small, medium, large or huge. Huge is about three key widths wide and most of the keyboard high, and it is placed on the side of the finger with more room, so it never covers the pressed key. Each key can scale it and change its colours through theme rules.
+A separate option shows a bubble, a large copy of the pressed key, above the finger, inside the keyboard. On a top row key, including the number row, it draws over the strip, because iOS only stops drawing above the keyboard's own top edge. When the chosen size doesn't fit above the key, the largest smaller size that does is used. If none fits, it fills the room above the key (at least 36 points), and only with less room than that does it go beside the key. Huge always sits beside the finger. It never takes touches. Each theme sets its size: small, medium, large or huge. Huge is about three key widths wide and most of the keyboard high, and it is placed on the side of the finger with more room, so it never covers the pressed key. Each key can scale it and change its colours through theme rules.
 
 ## 6. Speech
 
