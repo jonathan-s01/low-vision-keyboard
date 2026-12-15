@@ -133,6 +133,8 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(SpeechParameters.pitch(Utterance("x")), 1)
         XCTAssertFalse(SpeechParameters.isAllowed(SpeechSettings(), voiceOverRunning: true))
         XCTAssertTrue(SpeechParameters.isAllowed(SpeechSettings(), voiceOverRunning: false))
+        // With direct touch VoiceOver stays quiet on the keys, so the keyboard speaks.
+        XCTAssertTrue(SpeechParameters.isAllowed(SpeechSettings(), voiceOverRunning: true, directTouch: true))
     }
 
     func testChoiceFramesStayInside() {

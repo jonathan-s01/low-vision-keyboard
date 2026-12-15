@@ -12,6 +12,8 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     static let linger: TimeInterval = 1
 
     var settings = SpeechSettings()
+    /// True while the key surface uses VoiceOver direct touch.
+    var directTouch = false
 
     private var synthesizer: AVSpeechSynthesizer?
     private var currentBatch = 0
@@ -25,7 +27,8 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     /// New speech stops whatever is still being said. `force` ignores VoiceOver and the person's
     /// speech switches, for commands such as Read all.
     func speak(_ utterances: [Utterance], force: Bool = false) {
-        let allowed = force || SpeechParameters.isAllowed(settings, voiceOverRunning: UIAccessibility.isVoiceOverRunning)
+        let allowed = force || SpeechParameters.isAllowed(settings, voiceOverRunning: UIAccessibility.isVoiceOverRunning,
+                                                                          directTouch: directTouch)
         let items = utterances.filter { !$0.text.isEmpty }
         guard allowed, !items.isEmpty else { return }
         lingerTimer.cancel()

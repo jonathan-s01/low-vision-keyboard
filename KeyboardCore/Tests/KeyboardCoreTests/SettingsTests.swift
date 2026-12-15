@@ -67,11 +67,13 @@ import Testing
     var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
     var typing = json["typing"] as! [String: Any]
     typing["keyPopupSize"] = nil
+    typing["directTouchWithVoiceOver"] = nil
     json["typing"] = typing
     let data = try JSONSerialization.data(withJSONObject: json)
     #expect(String(decoding: data, as: UTF8.self).contains("bubble") == false)
     let loaded = try KeyboardSettings.decoded(from: data)
     #expect(loaded.typing.keyPopupSize == .medium)
+    #expect(loaded.typing.directTouchWithVoiceOver == false)
     #expect(loaded.themes == settings.themes)
 }
 

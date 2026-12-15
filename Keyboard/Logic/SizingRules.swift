@@ -34,8 +34,9 @@ enum SpeechParameters {
     static func pitch(_ utterance: Utterance) -> Float { utterance.pitch == .low ? lowPitch : 1 }
 
     /// Our speech stays quiet while VoiceOver talks, unless the person asked for both.
-    static func isAllowed(_ settings: SpeechSettings, voiceOverRunning: Bool) -> Bool {
-        !voiceOverRunning || settings.speaksWhileVoiceOverRuns
+    /// With direct touch, VoiceOver no longer reads the keys, so our speech must.
+    static func isAllowed(_ settings: SpeechSettings, voiceOverRunning: Bool, directTouch: Bool = false) -> Bool {
+        !voiceOverRunning || settings.speaksWhileVoiceOverRuns || directTouch
     }
 }
 

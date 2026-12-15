@@ -51,6 +51,16 @@ struct SpeechView: View {
             }
 
             Section {
+                SettingToggle(title: "Direct touch with VoiceOver",
+                              detail: "With VoiceOver on, the keys get your touches straight away, so typing and swiping work as they do with VoiceOver off. The keyboard says each key itself.",
+                              needsFullAccess: true, isOn: model.binding(\.typing.directTouchWithVoiceOver))
+            } header: {
+                Text("VoiceOver")
+            } footer: {
+                Text("Off by default. The keyboard's own speech needs Full Access and the speech switches above. VoiceOver's rotor has a Direct Touch setting too, and it may also need to be on: turn the rotor to Direct Touch Typing, or add it in Settings, Accessibility, VoiceOver, Rotor.")
+            }
+
+            Section {
                 voicePicker(speech)
                 SettingSlider(title: "Speed", valueText: rateWords(speech.rate),
                               value: model.binding(\.speech.rate), range: 0.1...0.9, step: 0.05)

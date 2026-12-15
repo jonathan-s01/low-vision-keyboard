@@ -232,6 +232,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         touches.policy = TouchPolicy(typing)
         text.settings = settings
         speech.settings = settings.speech
+        speech.directTouch = typing.directTouchWithVoiceOver
+        surface.setDirectTouch(typing.directTouchWithVoiceOver)
         feedback.playsSounds = typing.keySounds
         feedback.vibrates = typing.haptics
         feedback.hasFullAccess = hasFullAccess

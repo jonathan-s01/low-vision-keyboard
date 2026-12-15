@@ -78,6 +78,9 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     /// A large copy of the pressed key, drawn above the finger.
     public var showsKeyPopup = true
     public var keyPopupSize = KeyPopupSize.medium
+    /// With VoiceOver on, hands touches straight to the keys so typing and swiping work as with
+    /// VoiceOver off. The keyboard's own speech then says the keys.
+    public var directTouchWithVoiceOver = false
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
     public var keySpacing = 4.0
