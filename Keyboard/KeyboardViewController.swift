@@ -307,6 +307,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     private func syncAccessibility() {
         guard !surface.isHidden else { return }
+        // The surface and the grid share one frame, but make sure the grid has measured itself first.
+        keyGrid.layoutIfNeeded()
         let mode = text.shift.mode
         let infos = keyGrid.geometry.keys.map { placed -> TouchSurfaceView.KeyInfo in
             let key = placed.key
@@ -323,7 +325,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false)
             }
         }
-        surface.setKeys(infos) { [weak self] placed in self?.touchCommit(placed) }
+        surface.setKeys(infos, spacing: CGFloat(settings.typing.keySpacing)) { [weak self] placed in self?.touchCommit(placed) }
     }
 
     private func spokenName(for key: PlacedKey) -> String {

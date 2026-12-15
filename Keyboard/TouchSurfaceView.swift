@@ -1,15 +1,26 @@
 import KeyboardCore
 import UIKit
 
+/// One key as a real view, so UIKit works out its screen frame itself. Building frames by hand with
+/// `accessibilityFrameInContainerSpace` was unreliable inside a keyboard extension: VoiceOver
+/// read the wrong key, and the bottom rows could not be reached. The view never takes touches,
+/// so the surface still receives all of them.
 @MainActor
-final class KeyElement: UIAccessibilityElement {
+final class KeyAccessibilityView: UIView {
     var placed: PlacedKey
     var onActivate: ((PlacedKey) -> Void)?
 
-    init(container: Any, placed: PlacedKey) {
+    init(placed: PlacedKey) {
         self.placed = placed
-        super.init(accessibilityContainer: container)
+        super.init(frame: placed.frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        isAccessibilityElement = true
+        accessibilityTraits = .keyboardKey
     }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func accessibilityActivate() -> Bool {
         onActivate?(placed)
@@ -32,7 +43,8 @@ final class TouchSurfaceView: UIView {
 
     private let edgeLayer = CAShapeLayer()
     private let trailLayer = CAShapeLayer()
-    private var elements: [KeyElement] = []
+    private var elements: [KeyAccessibilityView] = []
+    private var directTouch = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -100,24 +112,35 @@ final class TouchSurfaceView: UIView {
 
     // MARK: VoiceOver
 
-    override var accessibilityElements: [Any]? {
-        get { elements }
-        set {}
+    /// With direct touch, VoiceOver passes touches straight to the keyboard, as if it were off.
+    /// A view with this trait must be an element itself, so the keys are not listed separately.
+    func setDirectTouch(_ on: Bool) {
+        guard on != directTouch else { return }
+        directTouch = on
+        isAccessibilityElement = on
+        accessibilityLabel = on ? "Keyboard" : nil
+        accessibilityHint = on ? "Touches go straight to the keys" : nil
+        accessibilityTraits = on ? [.allowsDirectInteraction, .keyboardKey] : []
+        accessibilityElements = on ? nil : elements
     }
 
-    /// Keeps the same elements while the keys stay put, so VoiceOver's focus isn't lost.
-    func setKeys(_ infos: [KeyInfo], onActivate: @escaping (PlacedKey) -> Void) {
-        let sameShape = infos.count == elements.count && zip(infos, elements).allSatisfy {
-            $0.placed.key.id == $1.placed.key.id && $0.placed.frame == $1.placed.frame
+    /// Keeps the same views while the keys stay the same, so VoiceOver's focus isn't lost.
+    /// Each view covers its key and half the gap around it, so no touch lands between keys.
+    func setKeys(_ infos: [KeyInfo], spacing: CGFloat = 0, onActivate: @escaping (PlacedKey) -> Void) {
+        let sameKeys = infos.count == elements.count && zip(infos, elements).allSatisfy {
+            $0.placed.key.id == $1.placed.key.id
         }
-        if !sameShape {
-            elements = infos.map { KeyElement(container: self, placed: $0.placed) }
+        if !sameKeys {
+            elements.forEach { $0.removeFromSuperview() }
+            elements = infos.map { KeyAccessibilityView(placed: $0.placed) }
+            elements.forEach(addSubview)
+            if !directTouch { accessibilityElements = elements }
         }
+        let outset = max(spacing, 0) / 2
         for (info, element) in zip(infos, elements) {
             element.placed = info.placed
             element.onActivate = onActivate
-            element.accessibilityFrameInContainerSpace = info.placed.frame
-            element.accessibilityTraits = .keyboardKey
+            element.frame = info.placed.frame.insetBy(dx: -outset, dy: -outset)
             element.accessibilityValue = info.value
             if info.spellsOut {
                 element.accessibilityAttributedLabel = NSAttributedString(
