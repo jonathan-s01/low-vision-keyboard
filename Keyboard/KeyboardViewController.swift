@@ -407,10 +407,11 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private func neighbors() -> [Character: Set<Character>] {
         let size = keyGrid.bounds.size
         let typing = settings.typing
-        let key = [String(describing: size), typing.arrangement.rawValue, "\(typing.keySpacing)", "\(typing.showsNumberRow)"]
+        let key = [String(describing: size), typing.arrangement.rawValue, "\(typing.keySpacing)", "\(typing.showsNumberRow)",
+                   "\(theme.numberRowGap)"]
         if let cachedNeighbors, cachedNeighbors.key == key { return cachedNeighbors.map }
         let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: typing.keySpacing,
-                                        showsNumberRow: typing.showsNumberRow)
+                                        showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
         var frames: [Character: CGRect] = [:]
         for placed in geometry.keys where TouchRules.isLetter(placed.key) {
             if case .character(let letter) = placed.key.action, let character = letter.first {

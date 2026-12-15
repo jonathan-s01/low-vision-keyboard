@@ -109,3 +109,14 @@ final class BubbleStyleTests: XCTestCase {
         XCTAssertEqual(result.theme.rules[0].style.bubbleScale, 2)
     }
 }
+
+final class NumberRowThemeTests: XCTestCase {
+    func testNumberRowSettingsSurviveThemeFiles() throws {
+        var theme = Theme.starters[0]
+        theme.numberRowGap = 99
+        theme.numberRowDivider = NumberRowDivider(isOn: true, color: .white, thickness: 20)
+        let result = try ThemeFile.importTheme(from: ThemeFile.export(theme))
+        XCTAssertEqual(result.theme.numberRowGap, 40)
+        XCTAssertEqual(result.theme.numberRowDivider, NumberRowDivider(isOn: true, color: .white, thickness: 8))
+    }
+}

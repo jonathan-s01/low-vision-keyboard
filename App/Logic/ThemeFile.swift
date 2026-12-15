@@ -89,7 +89,11 @@ enum ThemeFile {
             base: clean(theme.base),
             rules: rules.map {
                 StyleRule(id: keepingIDs ? $0.id : UUID(), selector: clean($0.selector), style: clean($0.style))
-            })
+            },
+            numberRowGap: clamp(theme.numberRowGap, 0...40, fallback: Theme.standardNumberRowGap),
+            numberRowDivider: NumberRowDivider(
+                isOn: theme.numberRowDivider.isOn, color: theme.numberRowDivider.color.map(clean),
+                thickness: clamp(theme.numberRowDivider.thickness, 0...8, fallback: 2)))
         return ImportResult(theme: result, notes: notes)
     }
 

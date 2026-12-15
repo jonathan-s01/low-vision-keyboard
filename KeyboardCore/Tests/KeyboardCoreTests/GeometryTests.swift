@@ -59,4 +59,30 @@ struct GeometryTests {
             }
         }
     }
+
+    @Test func numberRowGapSeparatesTheRowAndKeepsEverythingInside() {
+        let plain = KeyboardGeometry(layout: .letters, size: size, spacing: 4, showsNumberRow: true)
+        let gapped = KeyboardGeometry(layout: .letters, size: size, spacing: 4, showsNumberRow: true, numberRowGap: 12)
+        func frame(_ geometry: KeyboardGeometry, _ id: String) -> CGRect { geometry.keys.first { $0.key.id == id }!.frame }
+        #expect(plain.dividerY == nil)
+        #expect(frame(gapped, "1").minY == frame(plain, "1").minY)
+        // The letters start 12 points further down than the rows would without the gap, less the
+        // height every row gives up to share the gap.
+        let gapBetween = frame(gapped, "q").minY - frame(gapped, "1").maxY
+        let plainBetween = frame(plain, "q").minY - frame(plain, "1").maxY
+        #expect(abs(gapBetween - plainBetween - 12) < 0.001)
+        #expect(abs(frame(gapped, "return").maxY - (size.height - 2)) < 0.001)
+        let y = gapped.dividerY!
+        #expect(y > frame(gapped, "1").maxY && y < frame(gapped, "q").minY)
+        #expect(abs(y - (frame(gapped, "1").maxY + gapBetween / 2)) < 0.001)
+        for (index, placed) in gapped.keys.enumerated() {
+            #expect(CGRect(origin: .zero, size: size).contains(placed.frame))
+            for other in gapped.keys[(index + 1)...] { #expect(!placed.frame.intersects(other.frame)) }
+        }
+        // Without a number row the gap does nothing, and rows never collapse.
+        let none = KeyboardGeometry(layout: .letters, size: size, spacing: 4, numberRowGap: 12)
+        #expect(none == KeyboardGeometry(layout: .letters, size: size, spacing: 4))
+        let huge = KeyboardGeometry(layout: .letters, size: size, spacing: 4, showsNumberRow: true, numberRowGap: 500)
+        #expect(huge.keys.allSatisfy { $0.frame.height > 10 })
+    }
 }

@@ -77,5 +77,45 @@ struct KeyboardBackgroundSection: View {
         } header: {
             Text("Keyboard background")
         }
+        numberRowSection
+    }
+
+    private var numberRowSection: some View {
+        let divider = theme.numberRowDivider
+        return Section {
+            SettingSlider(title: "Gap under the number row",
+                          valueText: theme.numberRowGap == 0 ? "No extra gap" : "\(Int(theme.numberRowGap)) points",
+                          value: Binding(get: { theme.numberRowGap },
+                                         set: { value in
+                                             model.updateTheme(theme.id, coalescing: "numberRowGap") { $0.numberRowGap = value }
+                                         }),
+                          range: 0...30, step: 1,
+                          onEditing: { $0 ? model.beginGesture() : model.endGesture() })
+            Toggle("Line between the number row and the letters", isOn: Binding(
+                get: { divider.isOn },
+                set: { value in model.updateTheme(theme.id) { $0.numberRowDivider.isOn = value } }))
+                .frame(minHeight: 44)
+            if divider.isOn {
+                ColorEditorRow(title: "Line colour", color: divider.color ?? theme.base.text,
+                               supportsOpacity: false) { colour in
+                    model.updateTheme(theme.id, coalescing: "numberRowDividerColor") { $0.numberRowDivider.color = colour }
+                }
+                SettingSlider(title: "Line thickness",
+                              valueText: "\(Int(divider.thickness)) points",
+                              detail: "A line can't be thicker than the gap.",
+                              value: Binding(get: { divider.thickness },
+                                             set: { value in
+                                                 model.updateTheme(theme.id, coalescing: "numberRowDividerThickness") {
+                                                     $0.numberRowDivider.thickness = value
+                                                 }
+                                             }),
+                              range: 1...8, step: 1,
+                              onEditing: { $0 ? model.beginGesture() : model.endGesture() })
+            }
+        } header: {
+            Text("Number row")
+        } footer: {
+            Text("This only shows when the extra row of numbers is on in Typing.")
+        }
     }
 }

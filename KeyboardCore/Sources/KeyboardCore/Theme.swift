@@ -120,6 +120,27 @@ public struct StyleRule: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// A line between the number row and the letters.
+public struct NumberRowDivider: Codable, Hashable, Sendable {
+    public var isOn = false
+    /// Nil follows the keys' text colour.
+    public var color: RGBAColor?
+    public var thickness = 2.0
+
+    public init(isOn: Bool = false, color: RGBAColor? = nil, thickness: Double = 2) {
+        self.isOn = isOn
+        self.color = color
+        self.thickness = thickness
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        isOn = try values.decodeIfPresent(Bool.self, forKey: .isOn) ?? false
+        color = try values.decodeIfPresent(RGBAColor.self, forKey: .color)
+        thickness = try values.decodeIfPresent(Double.self, forKey: .thickness) ?? 2
+    }
+}
+
 public struct Theme: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var name: String
@@ -127,14 +148,41 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
     public var base: ResolvedKeyStyle
     /// Applied in order, so a later rule wins.
     public var rules: [StyleRule]
+    /// Extra space in points between the number row and the letter rows, so they read as separate.
+    public var numberRowGap: Double
+    /// An optional line in the middle of that gap.
+    public var numberRowDivider: NumberRowDivider
+
+    public static let standardNumberRowGap = 10.0
 
     public init(id: UUID = UUID(), name: String, keyboardBackground: RGBAColor,
-                base: ResolvedKeyStyle, rules: [StyleRule] = []) {
+                base: ResolvedKeyStyle, rules: [StyleRule] = [],
+                numberRowGap: Double = Theme.standardNumberRowGap,
+                numberRowDivider: NumberRowDivider = NumberRowDivider()) {
         self.id = id
         self.name = name
         self.keyboardBackground = keyboardBackground
         self.base = base
         self.rules = rules
+        self.numberRowGap = numberRowGap
+        self.numberRowDivider = numberRowDivider
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, keyboardBackground, base, rules, numberRowGap, numberRowDivider
+    }
+
+    /// Themes saved before the number row gap existed have neither field, and get the standard ones.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        keyboardBackground = try values.decode(RGBAColor.self, forKey: .keyboardBackground)
+        base = try values.decode(ResolvedKeyStyle.self, forKey: .base)
+        rules = try values.decode([StyleRule].self, forKey: .rules)
+        numberRowGap = try values.decodeIfPresent(Double.self, forKey: .numberRowGap) ?? Theme.standardNumberRowGap
+        numberRowDivider = try values.decodeIfPresent(NumberRowDivider.self, forKey: .numberRowDivider)
+            ?? NumberRowDivider()
     }
 
     public func style(for key: Key, at position: KeyPosition) -> ResolvedKeyStyle {

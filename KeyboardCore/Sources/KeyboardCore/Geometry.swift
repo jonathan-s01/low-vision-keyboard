@@ -15,18 +15,25 @@ public struct KeyboardGeometry: Hashable, Sendable {
 
     public let size: CGSize
     public let keys: [PlacedKey]
+    /// The middle of the gap under the number row, or nil when there is no number row or no gap.
+    public let dividerY: Double?
 
     /// - Parameter hidden: ids to leave out. Their width goes to the space bar, and the
     ///   other keys keep their theme positions.
+    /// - Parameter numberRowGap: extra points between the number row and the rows under it.
     public init(layout: KeyboardLayout, size: CGSize, spacing: Double,
-                showsNumberRow: Bool = false, hidden: Set<String> = []) {
+                showsNumberRow: Bool = false, hidden: Set<String> = [], numberRowGap: Double = 0) {
         self.size = size
         var rows = layout.rows.enumerated().map { (index: $0.offset, keys: $0.element) }
         if showsNumberRow, layout.page == .letters {
             rows.insert((Self.numberRowIndex, KeyboardLayout.numbers.rows[0]), at: 0)
         }
         let fullWidth = layout.rows.map { $0.reduce(0) { $0 + $1.width } }.max() ?? 1
-        let rowHeight = size.height / Double(max(rows.count, 1))
+        let hasNumberRow = rows.first?.index == Self.numberRowIndex
+        // Keep the gap small enough that the rows never get squashed to nothing.
+        let gap = hasNumberRow && rows.count > 1 ? min(max(numberRowGap, 0), size.height * 0.25) : 0
+        let rowHeight = (size.height - gap) / Double(max(rows.count, 1))
+        dividerY = gap > 0 ? rowHeight + gap / 2 : nil
         var placed: [PlacedKey] = []
         for (line, row) in rows.enumerated() {
             let freed = row.keys.filter { hidden.contains($0.id) }.reduce(0) { $0 + $1.width }
@@ -40,7 +47,8 @@ public struct KeyboardGeometry: Hashable, Sendable {
             let unit = size.width / (total < fullWidth - 1 - 1e-9 ? total : max(fullWidth, total))
             var x = (size.width - total * unit) / 2
             for (item, width) in zip(visible, widths) {
-                let cell = CGRect(x: x, y: Double(line) * rowHeight, width: width * unit, height: rowHeight)
+                let top = Double(line) * rowHeight + (hasNumberRow && line > 0 ? gap : 0)
+                let cell = CGRect(x: x, y: top, width: width * unit, height: rowHeight)
                 placed.append(PlacedKey(key: item.element,
                                         position: KeyPosition(row: row.index, column: item.offset),
                                         frame: cell.insetBy(dx: spacing / 2, dy: spacing / 2)))

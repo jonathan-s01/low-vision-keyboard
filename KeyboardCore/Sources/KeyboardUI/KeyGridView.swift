@@ -66,7 +66,8 @@ public final class KeyGridView: UIView {
 
     private func updateGeometry() {
         geometry = KeyboardGeometry(layout: layout, size: bounds.size, spacing: spacing,
-                                    showsNumberRow: showsNumberRow, hidden: hiddenKeyIDs)
+                                    showsNumberRow: showsNumberRow, hidden: hiddenKeyIDs,
+                                    numberRowGap: theme.numberRowGap)
     }
 
     /// What a key shows right now.
@@ -80,9 +81,20 @@ public final class KeyGridView: UIView {
     }
 
     public override func draw(_ rect: CGRect) {
+        drawDivider()
         for placed in geometry.keys where placed.frame.width > 0 && placed.frame.height > 0 {
             drawKey(placed)
         }
+    }
+
+    /// The line between the number row and the letters.
+    private func drawDivider() {
+        let divider = theme.numberRowDivider
+        guard divider.isOn, divider.thickness > 0, let y = geometry.dividerY else { return }
+        let thickness = min(divider.thickness, max(theme.numberRowGap, 1))
+        let path = UIBezierPath(rect: CGRect(x: 0, y: y - thickness / 2, width: bounds.width, height: thickness))
+        UIColor(divider.color ?? theme.base.text).setFill()
+        path.fill()
     }
 
     private func drawKey(_ placed: PlacedKey) {

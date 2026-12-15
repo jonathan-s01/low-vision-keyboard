@@ -84,3 +84,30 @@ import Testing
     #expect(styled.effectiveBubbleText == base.text)
     #expect(styled.effectiveBubbleScale == 1.5)
 }
+
+@Test func themesFromBeforeTheNumberRowGapStillLoad() throws {
+    let settings = KeyboardSettings()
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
+    var themes = json["themes"] as! [[String: Any]]
+    for index in themes.indices {
+        themes[index]["numberRowGap"] = nil
+        themes[index]["numberRowDivider"] = nil
+    }
+    json["themes"] = themes
+    let data = try JSONSerialization.data(withJSONObject: json)
+    let text = String(decoding: data, as: UTF8.self)
+    #expect(!text.contains("numberRowGap") && !text.contains("numberRowDivider"))
+    let loaded = try KeyboardSettings.decoded(from: data)
+    #expect(loaded == settings)
+    #expect(loaded.themes[0].numberRowGap == Theme.standardNumberRowGap)
+    #expect(loaded.themes[0].numberRowDivider == NumberRowDivider())
+}
+
+@Test func numberRowSettingsSurviveSaving() throws {
+    var settings = KeyboardSettings()
+    settings.themes[0].numberRowGap = 22
+    settings.themes[0].numberRowDivider = NumberRowDivider(isOn: true, color: .white, thickness: 4)
+    let loaded = try KeyboardSettings.decoded(from: JSONEncoder().encode(settings))
+    #expect(loaded.themes[0].numberRowGap == 22)
+    #expect(loaded.themes[0].numberRowDivider == NumberRowDivider(isOn: true, color: .white, thickness: 4))
+}
