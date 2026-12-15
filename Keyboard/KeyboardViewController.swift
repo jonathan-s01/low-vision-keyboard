@@ -496,13 +496,16 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         surface.hideTrail()
         guard points.count > 1 else { return }
         feedback.play(.letter)
+        let previousWord = text.previousWordForSwipe()
         let slot = text.reserveSwipe()
         let geometry = keyGrid.geometry
         // The decoder compares the path with the key centres, so both must use the grid's space.
         // The surface and the grid share one frame today, and converting keeps it true if they stop.
         let points = points.map { surface.convert($0, to: keyGrid) }
+        // Key pitch (key plus gap) matches the distance between key centres the decoder was tuned on.
         words.decode(path: points, letterCenters: geometry.letterCenters,
-                            keyWidth: Double(geometry.letterKeyWidth), limit: 4) { [weak self] candidates in
+                     keyWidth: Double(geometry.letterKeyWidth) + settings.typing.keySpacing, limit: 4,
+                     previousWord: previousWord) { [weak self] candidates in
             self?.text.completeSwipe(slot, candidates: candidates)
         }
     }

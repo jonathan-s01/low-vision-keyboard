@@ -175,6 +175,14 @@ final class TextController {
 
     /// The last word before the cursor, even after a space. Falls back to what was typed since
     /// the cursor last moved when the app hides its text. Empty when there is nothing to say.
+    /// The word before the cursor, for guessing which word a swipe means. Nil at the start of a line.
+    func previousWordForSwipe() -> String? {
+        let before = proxy.documentContextBeforeInput ?? planner.typedBuffer
+        guard let last = before.last, !last.isNewline else { return nil }
+        let token = before.split(whereSeparator: \.isWhitespace).last.map(String.init)
+        return token?.isEmpty == false ? token : nil
+    }
+
     func lastWordBeforeCursor() -> String {
         let before = proxy.documentContextBeforeInput ?? tail ?? planner.typedBuffer
         return CursorMovement.lastWord(in: before)

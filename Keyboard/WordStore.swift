@@ -48,10 +48,12 @@ final class WordStore: @unchecked Sendable {
     }
 
     func decode(path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double, limit: Int,
+                previousWord: String? = nil,
                 completion: @escaping @MainActor @Sendable ([SwipeCandidate]) -> Void) {
         decodeQueue.async { [self] in
             let result = loadedDecoder()?.candidates(for: path, letterCenters: letterCenters,
-                                                     keyWidth: keyWidth, limit: limit) ?? []
+                                                     keyWidth: keyWidth, limit: limit,
+                                                     previousWord: previousWord) ?? []
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(result) } }
         }
     }
