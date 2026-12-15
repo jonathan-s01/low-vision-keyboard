@@ -1,6 +1,6 @@
 # Keyboard spec
 
-Draft 2, 2026-12-14. Updated with Jonathan's answers.
+Draft 3, 2026-12-14. Updated after the first test on an iPhone 15 Pro Max.
 
 Test devices: iPhone 15 Pro Max and an iPad. Jonathan uses VoiceOver, Zoom and Larger Text, so the keyboard has to work with all three. There is no paid Apple Developer account for now.
 
@@ -46,6 +46,10 @@ Each key can have its own:
 
 The whole keyboard has a background, a height, and a gap size between keys.
 
+Each key can also style its bubble, the large copy that appears above it while it is pressed: bubble colour, border colour, text colour and a size multiplier. These use the same groups and rules as everything else, in a "Bubble" part of the style editor.
+
+The extra number row is kept visibly apart from the letters. Each theme has a gap size (10 points by default) and an optional divider line with its own colour and thickness, drawn in the gap. Both show in the app's preview.
+
 - Background: solid colour or gradient first. Photos come later, shrunk to fit the memory limit.
 - Letter labels: always capitals by default, with a switch to make them follow shift. With labels always in capitals, the shift key itself must clearly show whether shift is on.
 - Every colour is free to choose, with a full picker and hex codes. Starting themes are only starting points.
@@ -79,6 +83,8 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 ## 4. Typing
 
 - Letters, numbers and symbols pages, shift, caps lock, space, return, delete with repeat.
+- The bottom row on all three pages is: 123 (or ABC), emoji, space, More and return. A globe (next keyboard) key sits after 123 only when iOS asks for one, and its width then goes to the space bar. Return shows the ⏎ symbol and is as wide as the 123 key. VoiceOver says what it really does, such as "Send", "Go" or "Return". More opens the arrows and tools page, which also has a Saved text button. There is no separate saved text key.
+- Holding More for more than a quarter of a second says the last word typed, even when speech of words is off, and letting go afterwards doesn't open the page. VoiceOver users get a "Speak last word" action on the More key. Speech still needs Full Access.
 - A key types when the finger lifts. Typing on touch is an option, but it turns swipe typing off.
 - Resting on a key briefly and then sliding lets the finger find another key before lifting. Moving straight away starts a swipe instead.
 - Automatic capitals and double space for a period, both optional.
@@ -86,7 +92,7 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 - Holding space and sliding moves the cursor.
 - Adjustable delete repeat delay and hold time.
 - The return key's label follows the text field, such as "search" or "send".
-- A next keyboard key appears whenever iOS asks for one.
+- A next keyboard key appears whenever iOS asks for one, between 123 and emoji.
 - Autocorrect is optional and runs when a word is finished. Delete straight after a correction brings back what was typed. It uses a free component if one fits.
 - No running suggestions while typing. Jonathan doesn't need them.
 - Height is adjustable up to about half the screen. An extra number row is optional and off by default.
@@ -102,14 +108,15 @@ This is essential, because Jonathan uses it constantly. It is in the first relea
 - Up to three other likely words appear in the preview strip in large text after a swipe. Tapping one swaps the word.
 - Delete straight after a swipe removes the whole word. This can be turned off.
 - Works with any theme, height and screen size, in portrait and landscape.
-- VoiceOver normally takes over touches. An optional direct touch mode hands them to the keyboard so swiping can work while VoiceOver is on. This needs testing on a real phone.
+- VoiceOver normally takes over touches. The setting "Direct touch with VoiceOver" (off by default, in the Speech screen) gives the key surface VoiceOver's direct interaction trait, so typing and swiping work as with VoiceOver off, and the keyboard's own speech says the keys. The rotor's Direct Touch may also need to be on. This needs testing on a real phone.
+- With VoiceOver on and direct touch off, every key is a small real view laid over its key, so VoiceOver finds the right key and every row can be reached. Building frames by hand with accessibility frame conversion was unreliable inside a keyboard extension.
 - Decoding happens on the device, and swipes are never saved.
 
 ## 5. Large preview strip
 
 An optional strip at the top of the keyboard. It shows the current word in large text and the key under the finger. It uses the theme's colours and can be turned off to save height.
 
-A separate option shows a large copy of the pressed key above the finger, in that key's colours, inside the keyboard.
+A separate option shows a bubble, a large copy of the pressed key, above the finger, inside the keyboard. It draws over the strip when there is no room above a top row key, shrinks before it moves, and goes beside the key only as a last resort. It never takes touches. A global choice sets its size: small, medium, large or huge. Huge is about three key widths wide and most of the keyboard high, and it is placed on the side of the finger with more room, so it never covers the pressed key. Each key can scale it and change its colours through theme rules.
 
 ## 6. Speech
 
@@ -144,18 +151,20 @@ Rules, following VoiceOver's habits:
 A page of large buttons that each type a saved piece of text, such as an email address, postal address or phone number.
 
 - Each one has a short name, the text it types, and an optional emoji. They are added and ordered in the app.
-- Opens from its own key. The name is spoken when speech is on.
+- Opens from the Saved text button on the More page. The name is spoken when speech is on.
 - Buttons use the theme's colours.
 - Not meant for passwords, because the text is stored without extra protection. The app says so.
 
 ## Arrows and tools page
 
-Opens from its own key. Moving the cursor is the top priority here.
+Opens from the More key. Moving the cursor is the top priority here.
 
 - Very large left and right arrows, which repeat when held.
 - Word left, word right, start of paragraph and end of paragraph.
 - Each move speaks the character or words the cursor passed. Reaching the edge of the visible text says "start" or "end".
-- Up and down by screen line isn't possible, because iOS doesn't tell keyboards where lines break.
+- Up and down move to the same column in the previous or next line. A line here is the text between new line characters, because iOS doesn't tell keyboards where a long line wraps on screen. The column counts characters from the start of the line. With no line above or below in the text iOS shows, the cursor goes to the start or the end. Each move says the line it lands in.
+- A Saved text button opens the saved text page.
+- The arrows are large and fill most of the page, laid out like a direction pad.
 - "Read sentence" speaks the last sentence, and "Read all" speaks all the text iOS shows the keyboard. That may not be the whole message.
 - Theme buttons switch looks quickly. The choice is remembered when Full Access is on.
 
@@ -200,5 +209,6 @@ KeyboardKit is not used. It is now closed source, and its emoji and theme featur
 - The keyboard types normally with Full Access off.
 - Every starting theme has at least 7:1 text contrast on every key.
 - Ten minutes of typing and emoji browsing on a real iPhone never makes iOS close the keyboard.
-- VoiceOver can read and type with every key.
+- VoiceOver can read and type with every key, including the number row and the bottom row, and touching M reads M.
+- The bubble appears above every key that has room, including the far left and right keys.
 - Swiped common words are right most of the time. On 3,323 published recordings of real swipes, the first version got the right word first 80% of the time, and in its top three 88% of the time. These weren't recorded on this keyboard.

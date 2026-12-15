@@ -366,6 +366,46 @@ final class LogicTests: XCTestCase {
         XCTAssertLessThan(PopupRules.frame(for: keys[1], in: bounds, size: .huge).maxX, keys[1].minX)
     }
 
+    /// What the swipe decoder receives must be the keys as drawn and touched.
+    func testSwipeDecoderGetsTheDrawnKeys() {
+        let sizes = [CGSize(width: 393, height: 216), CGSize(width: 430, height: 340),
+                     CGSize(width: 852, height: 160), CGSize(width: 820, height: 260), CGSize(width: 1024, height: 330)]
+        for arrangement in LetterArrangement.allCases {
+            let layout = KeyboardLayout.layout(for: .letters, arrangement: arrangement)!
+            for size in sizes {
+                for numberRow in [false, true] {
+                    for spacing in [0.0, 4.0, 12.0] {
+                        for hidden in [Set<String>(), ["nextKeyboard"]] {
+                            let geometry = KeyboardGeometry(layout: layout, size: size, spacing: spacing,
+                                                            showsNumberRow: numberRow, hidden: hidden,
+                                                            numberRowGap: numberRow ? 12 : 0)
+                            let centers = geometry.letterCenters
+                            let letters = geometry.keys.filter { TouchRules.isLetter($0.key) }
+                            XCTAssertEqual(centers.count, letters.count)
+                            for placed in letters {
+                                guard case .character(let text) = placed.key.action, let letter = text.first else { continue }
+                                XCTAssertEqual(centers[letter]?.x ?? -1, placed.frame.midX, accuracy: 0.0001)
+                                XCTAssertEqual(centers[letter]?.y ?? -1, placed.frame.midY, accuracy: 0.0001)
+                                // A touch on the centre of a key finds that key.
+                                XCTAssertEqual(geometry.key(at: CGPoint(x: placed.frame.midX, y: placed.frame.midY))?.key.id,
+                                               placed.key.id)
+                            }
+                            // The width the decoder gets is the drawn width of the first letter key.
+                            XCTAssertEqual(geometry.letterKeyWidth, letters[0].frame.width, accuracy: 0.0001)
+                            if arrangement == .qwerty {
+                                // On QWERTY every letter key is the same width, so one width is right for all.
+                                for placed in letters {
+                                    XCTAssertEqual(placed.frame.width, geometry.letterKeyWidth, accuracy: 0.0001,
+                                                   "\(placed.key.id) \(size) spacing \(spacing)")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testSixRowsGetRoom() {
         let landscape = CGSize(width: 852, height: 393)
         XCTAssertGreaterThanOrEqual(KeyboardSizing.height(screen: landscape, fraction: 0.25, isPad: false, rows: 6), 224)
