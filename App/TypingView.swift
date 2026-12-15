@@ -75,9 +75,18 @@ struct TypingView: View {
                 SettingSlider(title: "Emoji size",
                               valueText: "\(Int(typing.emojiSize)) points",
                               value: model.binding(\.typing.emojiSize), range: 24...80, step: 2)
-                SettingToggle(title: "Show a large copy of the pressed key",
-                              detail: "A big copy of the key appears while you press it.",
+                SettingToggle(title: "Show a bubble above the pressed key",
+                              detail: "A big copy of the key appears above it while you press it.",
                               isOn: model.binding(\.typing.showsKeyPopup))
+                Picker("Bubble size", selection: model.binding(\.typing.keyPopupSize)) {
+                    ForEach(KeyPopupSize.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .frame(minHeight: 44)
+                .disabled(!typing.showsKeyPopup)
+                Text(typing.keyPopupSize == .huge
+                     ? "Huge is about three keys wide and most of the keyboard high. It appears beside your finger so it never hides the key you are pressing. You can change the size, colours and border of the bubble for chosen keys in the theme editor."
+                     : "You can change the size, colours and border of the bubble for chosen keys in the theme editor.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 SettingToggle(title: "Extra row of numbers",
                               detail: "Adds a number row above the letters.",
                               isOn: model.binding(\.typing.showsNumberRow))

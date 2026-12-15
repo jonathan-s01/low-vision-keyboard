@@ -59,7 +59,11 @@ enum StyleEditing {
                  text: patch.text ?? base.text,
                  fontWeight: patch.fontWeight ?? base.fontWeight,
                  fontScale: patch.fontScale ?? base.fontScale,
-                 cornerRadius: patch.cornerRadius ?? base.cornerRadius)
+                 cornerRadius: patch.cornerRadius ?? base.cornerRadius,
+                 bubbleBackground: patch.bubbleBackground ?? base.bubbleBackground,
+                 bubbleBorder: patch.bubbleBorder ?? base.bubbleBorder,
+                 bubbleText: patch.bubbleText ?? base.bubbleText,
+                 bubbleScale: patch.bubbleScale ?? base.bubbleScale)
     }
 
     /// The colour a key's label sits on.
@@ -134,6 +138,10 @@ enum StyleEditing {
         if style.fontWeight != nil { parts.append("font weight") }
         if style.fontScale != nil { parts.append("label size") }
         if style.cornerRadius != nil { parts.append("corner roundness") }
+        if style.bubbleBackground != nil { parts.append("bubble colour") }
+        if style.bubbleBorder != nil { parts.append("bubble border colour") }
+        if style.bubbleText != nil { parts.append("bubble text colour") }
+        if style.bubbleScale != nil { parts.append("bubble size") }
         guard !parts.isEmpty else { return "Changes nothing" }
         let text = parts.joined(separator: ", ")
         return "Sets " + text

@@ -50,7 +50,10 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
-        [keyGrid, surface, popup, emojiPage, savedPage, toolsPage, choices].forEach(content.addSubview)
+        [keyGrid, surface, emojiPage, savedPage, toolsPage, choices].forEach(content.addSubview)
+        // The bubble lives above the strip and the keys, not inside `content`, which resizes every
+        // subview to fill itself. That used to stretch the bubble over the whole keyboard.
+        view.addSubview(popup)
         let height = view.heightAnchor.constraint(equalToConstant: 260)
         height.priority = UILayoutPriority(999)
         let stripHeight = strip.heightAnchor.constraint(equalToConstant: 0)
@@ -91,7 +94,19 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         updateHeight()
+        releaseEdgeTouches()
         if settings.typing.allowsSwipe || settings.typing.autocorrect { words.warmUp() }
+    }
+
+    /// iOS holds back touches near the screen's left and right edges while its own edge gestures decide
+    /// whether to take them. That made q, p, a and l feel dead, and their bubble never appeared. Asking
+    /// the window's recognizers not to delay touches lets the edge keys behave like the others.
+    /// This needs checking on a real phone.
+    private func releaseEdgeTouches() {
+        for recognizer in view.window?.gestureRecognizers ?? [] {
+            recognizer.delaysTouchesBegan = false
+            recognizer.delaysTouchesEnded = false
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -420,7 +435,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         strip.setKey(focus.map { keyGrid.label(for: $0.key) })
         if settings.typing.showsKeyPopup, let key, case .character = key.key.action, !choices.isShowing {
             popup.show(text: keyGrid.label(for: key.key), style: theme.style(for: key.key, at: key.position),
-                       keyFrame: key.frame, in: content.bounds, over: theme.keyboardBackground)
+                       keyFrame: view.convert(key.frame, from: surface), in: view.bounds,
+                       over: theme.keyboardBackground, size: settings.typing.keyPopupSize)
         } else {
             popup.hide()
         }

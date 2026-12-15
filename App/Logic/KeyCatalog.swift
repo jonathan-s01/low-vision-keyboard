@@ -49,6 +49,17 @@ extension KeyFontWeight {
     }
 }
 
+extension KeyPopupSize {
+    var displayName: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        case .huge: "Huge"
+        }
+    }
+}
+
 extension LetterArrangement {
     var displayName: String {
         switch self {

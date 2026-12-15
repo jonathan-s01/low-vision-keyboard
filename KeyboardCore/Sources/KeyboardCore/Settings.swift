@@ -54,6 +54,11 @@ public struct FavoriteEmoji: Codable, Hashable, Sendable {
     }
 }
 
+/// How big the bubble above a pressed key is.
+public enum KeyPopupSize: String, Codable, Hashable, Sendable, CaseIterable {
+    case small, medium, large, huge
+}
+
 public struct TypingSettings: Codable, Hashable, Sendable {
     public enum LabelCase: String, Codable, Hashable, Sendable { case alwaysCapitals, followsShift }
 
@@ -72,6 +77,7 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var showsPreviewStrip = true
     /// A large copy of the pressed key, drawn above the finger.
     public var showsKeyPopup = true
+    public var keyPopupSize = KeyPopupSize.medium
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
     public var keySpacing = 4.0

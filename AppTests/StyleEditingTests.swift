@@ -86,3 +86,26 @@ final class StyleEditingTests: XCTestCase {
         XCTAssertTrue(rows.contains(KeyboardGeometry.numberRowIndex))
     }
 }
+
+final class BubbleStyleTests: XCTestCase {
+    func testBubbleSettingsApplyThroughSelectors() {
+        var theme = Theme.starters[0]
+        StyleEditing.apply(KeyStyle(bubbleBackground: .white), to: .row(0), in: &theme)
+        StyleEditing.apply(KeyStyle(bubbleScale: 1.5), to: .row(0), in: &theme)
+        XCTAssertEqual(theme.rules.count, 1)
+        let key = KeyboardLayout.letters.rows[0][0]
+        XCTAssertEqual(theme.style(for: key, at: KeyPosition(row: 0, column: 0)).effectiveBubbleBackground, .white)
+        XCTAssertEqual(theme.style(for: key, at: KeyPosition(row: 0, column: 0)).effectiveBubbleScale, 1.5)
+        let other = KeyboardLayout.letters.rows[1][0]
+        XCTAssertEqual(theme.style(for: other, at: KeyPosition(row: 1, column: 0)).effectiveBubbleScale, 1)
+        XCTAssertTrue(StyleEditing.summary(of: theme.rules[0].style).contains("bubble size"))
+    }
+
+    func testBubbleSettingsSurviveThemeFiles() throws {
+        var theme = Theme.starters[0]
+        StyleEditing.apply(KeyStyle(bubbleText: .black, bubbleScale: 3), to: .all, in: &theme)
+        let result = try ThemeFile.importTheme(from: ThemeFile.export(theme))
+        XCTAssertEqual(result.theme.rules[0].style.bubbleText, .black)
+        XCTAssertEqual(result.theme.rules[0].style.bubbleScale, 2)
+    }
+}

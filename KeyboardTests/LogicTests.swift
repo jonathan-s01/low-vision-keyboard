@@ -294,6 +294,56 @@ final class LogicTests: XCTestCase {
         XCTAssertFalse(right.intersects(CGRect(x: 350, y: 0, width: 36, height: 50)))
     }
 
+    func testPopupAboveKeyAndEdgeKeys() {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 300)
+        for x in [2.0, 352.0] {
+            let key = CGRect(x: x, y: 180, width: 36, height: 50)
+            let frame = PopupRules.frame(for: key, in: bounds)
+            XCTAssertTrue(bounds.contains(frame), "edge key at \(x)")
+            XCTAssertLessThanOrEqual(frame.maxY, key.minY, "bubble sits above the edge key")
+            XCTAssertFalse(frame.intersects(key))
+        }
+    }
+
+    func testPopupShrinksAboveTopRowInsteadOfCoveringIt() {
+        // A preview strip above the keys gives room for a shorter bubble that is still above the key.
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 300)
+        let key = CGRect(x: 100, y: 60, width: 36, height: 50)
+        let frame = PopupRules.frame(for: key, in: bounds)
+        XCTAssertLessThanOrEqual(frame.maxY, key.minY)
+        XCTAssertGreaterThanOrEqual(frame.minY, 0)
+        XCTAssertGreaterThanOrEqual(frame.height, 50)
+    }
+
+    func testPopupSizesGrow() {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 400)
+        let key = CGRect(x: 150, y: 300, width: 36, height: 50)
+        let widths = KeyPopupSize.allCases.map { PopupRules.frame(for: key, in: bounds, size: $0).width }
+        XCTAssertEqual(widths, widths.sorted())
+        let small = PopupRules.frame(for: key, in: bounds, size: .medium, scale: 0.5)
+        let big = PopupRules.frame(for: key, in: bounds, size: .medium, scale: 2)
+        XCTAssertLessThan(small.width, big.width)
+        XCTAssertTrue(bounds.contains(big))
+    }
+
+    func testHugePopupIsBigAndAwayFromTheFinger() {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 300)
+        let keys = [CGRect(x: 2, y: 100, width: 36, height: 50),
+                    CGRect(x: 352, y: 100, width: 36, height: 50),
+                    CGRect(x: 180, y: 200, width: 36, height: 50),
+                    CGRect(x: 2, y: 2, width: 36, height: 50)]
+        for key in keys {
+            let frame = PopupRules.frame(for: key, in: bounds, size: .huge)
+            XCTAssertTrue(bounds.contains(frame))
+            XCTAssertGreaterThanOrEqual(frame.width, key.width * 2.9)
+            XCTAssertGreaterThanOrEqual(frame.height, bounds.height * 0.7)
+            XCTAssertFalse(frame.intersects(key.insetBy(dx: -key.width * 0.4, dy: 0)), "away from the finger")
+        }
+        // A left key puts it on the right and a right key puts it on the left.
+        XCTAssertGreaterThan(PopupRules.frame(for: keys[0], in: bounds, size: .huge).minX, keys[0].maxX)
+        XCTAssertLessThan(PopupRules.frame(for: keys[1], in: bounds, size: .huge).maxX, keys[1].minX)
+    }
+
     func testSixRowsGetRoom() {
         let landscape = CGSize(width: 852, height: 393)
         XCTAssertGreaterThanOrEqual(KeyboardSizing.height(screen: landscape, fraction: 0.25, isPad: false, rows: 6), 224)

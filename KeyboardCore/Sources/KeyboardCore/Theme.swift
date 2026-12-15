@@ -14,10 +14,17 @@ public struct KeyStyle: Codable, Hashable, Sendable {
     /// 1 is the default label size.
     public var fontScale: Double?
     public var cornerRadius: Double?
+    /// The popup bubble shown above a pressed key. Nil follows the key's own colours.
+    public var bubbleBackground: RGBAColor?
+    public var bubbleBorder: RGBAColor?
+    public var bubbleText: RGBAColor?
+    /// Multiplies the keyboard's bubble size. 1 leaves it as chosen.
+    public var bubbleScale: Double?
 
     public init(background: RGBAColor? = nil, border: RGBAColor? = nil, borderWidth: Double? = nil,
                 text: RGBAColor? = nil, fontWeight: KeyFontWeight? = nil, fontScale: Double? = nil,
-                cornerRadius: Double? = nil) {
+                cornerRadius: Double? = nil, bubbleBackground: RGBAColor? = nil,
+                bubbleBorder: RGBAColor? = nil, bubbleText: RGBAColor? = nil, bubbleScale: Double? = nil) {
         self.background = background
         self.border = border
         self.borderWidth = borderWidth
@@ -25,6 +32,10 @@ public struct KeyStyle: Codable, Hashable, Sendable {
         self.fontWeight = fontWeight
         self.fontScale = fontScale
         self.cornerRadius = cornerRadius
+        self.bubbleBackground = bubbleBackground
+        self.bubbleBorder = bubbleBorder
+        self.bubbleText = bubbleText
+        self.bubbleScale = bubbleScale
     }
 }
 
@@ -37,9 +48,16 @@ public struct ResolvedKeyStyle: Codable, Hashable, Sendable {
     public var fontWeight: KeyFontWeight
     public var fontScale: Double
     public var cornerRadius: Double
+    /// Nil follows the key. Saved themes from before bubbles existed have none of these.
+    public var bubbleBackground: RGBAColor?
+    public var bubbleBorder: RGBAColor?
+    public var bubbleText: RGBAColor?
+    public var bubbleScale: Double?
 
     public init(background: RGBAColor, border: RGBAColor, borderWidth: Double, text: RGBAColor,
-                fontWeight: KeyFontWeight, fontScale: Double = 1, cornerRadius: Double = 8) {
+                fontWeight: KeyFontWeight, fontScale: Double = 1, cornerRadius: Double = 8,
+                bubbleBackground: RGBAColor? = nil, bubbleBorder: RGBAColor? = nil,
+                bubbleText: RGBAColor? = nil, bubbleScale: Double? = nil) {
         self.background = background
         self.border = border
         self.borderWidth = borderWidth
@@ -47,7 +65,17 @@ public struct ResolvedKeyStyle: Codable, Hashable, Sendable {
         self.fontWeight = fontWeight
         self.fontScale = fontScale
         self.cornerRadius = cornerRadius
+        self.bubbleBackground = bubbleBackground
+        self.bubbleBorder = bubbleBorder
+        self.bubbleText = bubbleText
+        self.bubbleScale = bubbleScale
     }
+
+    /// What the bubble really uses: its own setting, else the key's.
+    public var effectiveBubbleBackground: RGBAColor { bubbleBackground ?? background }
+    public var effectiveBubbleBorder: RGBAColor { bubbleBorder ?? border }
+    public var effectiveBubbleText: RGBAColor { bubbleText ?? text }
+    public var effectiveBubbleScale: Double { bubbleScale ?? 1 }
 
     public func applying(_ style: KeyStyle) -> ResolvedKeyStyle {
         var result = self
@@ -58,6 +86,10 @@ public struct ResolvedKeyStyle: Codable, Hashable, Sendable {
         if let value = style.fontWeight { result.fontWeight = value }
         if let value = style.fontScale { result.fontScale = value }
         if let value = style.cornerRadius { result.cornerRadius = value }
+        if let value = style.bubbleBackground { result.bubbleBackground = value }
+        if let value = style.bubbleBorder { result.bubbleBorder = value }
+        if let value = style.bubbleText { result.bubbleText = value }
+        if let value = style.bubbleScale { result.bubbleScale = value }
         return result
     }
 }

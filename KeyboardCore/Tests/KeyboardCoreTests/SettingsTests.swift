@@ -61,3 +61,26 @@ import Testing
     settings.darkThemeID = UUID()
     #expect(settings.theme(isDark: true) == settings.activeTheme)
 }
+
+@Test func settingsFromBeforeBubblesStillLoad() throws {
+    let settings = KeyboardSettings()
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
+    var typing = json["typing"] as! [String: Any]
+    typing["keyPopupSize"] = nil
+    json["typing"] = typing
+    let data = try JSONSerialization.data(withJSONObject: json)
+    #expect(String(decoding: data, as: UTF8.self).contains("bubble") == false)
+    let loaded = try KeyboardSettings.decoded(from: data)
+    #expect(loaded.typing.keyPopupSize == .medium)
+    #expect(loaded.themes == settings.themes)
+}
+
+@Test func bubbleStyleFollowsTheKeyUnlessSet() {
+    let base = Theme.starters[0].base
+    #expect(base.effectiveBubbleBackground == base.background)
+    #expect(base.effectiveBubbleScale == 1)
+    let styled = base.applying(KeyStyle(bubbleBackground: .white, bubbleScale: 1.5))
+    #expect(styled.effectiveBubbleBackground == .white)
+    #expect(styled.effectiveBubbleText == base.text)
+    #expect(styled.effectiveBubbleScale == 1.5)
+}

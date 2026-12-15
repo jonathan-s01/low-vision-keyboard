@@ -112,7 +112,11 @@ enum ThemeFile {
                          borderWidth: clamp(style.borderWidth, 0...8),
                          text: clean(style.text), fontWeight: style.fontWeight,
                          fontScale: clamp(style.fontScale, 0.5...2, fallback: 1),
-                         cornerRadius: clamp(style.cornerRadius, 0...40, fallback: 8))
+                         cornerRadius: clamp(style.cornerRadius, 0...40, fallback: 8),
+                         bubbleBackground: style.bubbleBackground.map(clean),
+                         bubbleBorder: style.bubbleBorder.map(clean),
+                         bubbleText: style.bubbleText.map(clean),
+                         bubbleScale: style.bubbleScale.map { clamp($0, 0.5...2, fallback: 1) })
     }
 
     static func clean(_ style: KeyStyle) -> KeyStyle {
@@ -120,7 +124,11 @@ enum ThemeFile {
                  borderWidth: style.borderWidth.map { clamp($0, 0...8) },
                  text: style.text.map(clean), fontWeight: style.fontWeight,
                  fontScale: style.fontScale.map { clamp($0, 0.5...2, fallback: 1) },
-                 cornerRadius: style.cornerRadius.map { clamp($0, 0...40, fallback: 8) })
+                 cornerRadius: style.cornerRadius.map { clamp($0, 0...40, fallback: 8) },
+                 bubbleBackground: style.bubbleBackground.map(clean),
+                 bubbleBorder: style.bubbleBorder.map(clean),
+                 bubbleText: style.bubbleText.map(clean),
+                 bubbleScale: style.bubbleScale.map { clamp($0, 0.5...2, fallback: 1) })
     }
 
     static func clean(_ selector: KeySelector) -> KeySelector {
