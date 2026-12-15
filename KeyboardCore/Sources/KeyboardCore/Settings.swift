@@ -87,6 +87,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var emojiSize = 44.0
     public var deleteRepeatDelay = 0.5
     public var deleteRepeatInterval = 0.12
+    /// How long the More key is held before it says the last word, in seconds.
+    public var speakLastWordDelay = 0.25
     public var keySounds = false
     public var haptics = false
 

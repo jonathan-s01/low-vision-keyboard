@@ -52,12 +52,12 @@ struct SpeechView: View {
 
             Section {
                 SettingToggle(title: "Direct touch with VoiceOver",
-                              detail: "With VoiceOver on, the keys get your touches straight away, so typing and swiping work as they do with VoiceOver off. The keyboard says each key itself.",
+                              detail: "With VoiceOver on, the keyboard gets your touches directly. Slide to hear keys, lift to type. The keyboard says each key itself.",
                               needsFullAccess: true, isOn: model.binding(\.typing.directTouchWithVoiceOver))
             } header: {
                 Text("VoiceOver")
             } footer: {
-                Text("Off by default. The keyboard's own speech needs Full Access and the speech switches above. VoiceOver's rotor has a Direct Touch setting too, and it may also need to be on: turn the rotor to Direct Touch Typing, or add it in Settings, Accessibility, VoiceOver, Rotor.")
+                Text("Off by default. With VoiceOver running, touching the keyboard goes straight to the keys. Slide a finger to hear each key from the keyboard's own voice, and lift to type it. Swipe typing, holding delete and holding space all work as they do with VoiceOver off. VoiceOver stops reading the keys, so the keyboard's own speech needs Full Access. The rotor's Direct Touch may also need to be on. Another way, without this setting: in Settings, Accessibility, VoiceOver, Typing, set Typing Style to Touch Typing. Then you slide to hear keys and lift to type, and VoiceOver keeps reading everything.")
             }
 
             Section {

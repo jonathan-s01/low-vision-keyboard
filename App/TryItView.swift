@@ -19,7 +19,7 @@ struct TryItView: View {
         "More page: tap More. Move the cursor with the large arrows, including up and down in text with several lines. Try the Saved text button and read back.",
         "Speak last word: type a word, then hold More until you hear it. Letting go should not open the page. With VoiceOver, use the Speak last word action on More.",
         "VoiceOver keys: with VoiceOver on, touch M, then L and P. Each should read its own letter. Check the number row and the bottom row can be reached.",
-        "Direct touch: turn on Direct touch with VoiceOver in Speech. With VoiceOver on, type and swipe as usual. If keys still read aloud and need double taps, turn on Direct Touch in the VoiceOver rotor.",
+        "Direct touch: turn on Direct touch with VoiceOver in Speech. With VoiceOver on, type and swipe as usual. Touch the keyboard, slide to hear keys and lift to type. If keys still read aloud and need double taps, turn on Direct Touch in the VoiceOver rotor. Alternative without the setting: Settings, Accessibility, VoiceOver, Typing, Typing Style: Touch Typing.",
         "Theme switching: change theme from the tools page and check that the colours change.",
         "Dictation: look for Apple's microphone button. It may be missing on some devices.",
     ]

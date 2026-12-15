@@ -2,7 +2,11 @@ import KeyboardCore
 import KeyboardUI
 import UIKit
 
-/// Back to letters, delete and next keyboard, for the emoji and saved text pages.
+/// Back to letters, delete and next keyboard, for the emoji, saved text and More pages.
+///
+/// The bar covers the whole page but passes touches through everywhere except its buttons. Back and
+/// next keyboard sit in a strip along the bottom. Delete sits at `deleteFrame`, the place and size of
+/// the letters page's delete key, so muscle memory works. Without a frame it joins the bottom strip.
 @MainActor
 final class PageBarView: UIView {
     let backButton = KeyButton(title: "ABC", spoken: "letters")
@@ -17,6 +21,11 @@ final class PageBarView: UIView {
             nextKeyboardButton.isHidden = !showsNextKeyboard
             setNeedsLayout()
         }
+    }
+
+    /// In the page's coordinates, which are the bar's own.
+    var deleteFrame: CGRect? {
+        didSet { if oldValue != deleteFrame { setNeedsLayout() } }
     }
 
     private lazy var deleteRepeat = RepeatAction { [weak self] in self?.onDelete?() }
@@ -45,18 +54,35 @@ final class PageBarView: UIView {
 
     func cancelTimers() { deleteRepeat.cancel() }
 
+    /// Only the buttons take touches, so the page underneath stays usable.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         let gap: CGFloat = 6
-        let height = max(bounds.height - gap, 0)
-        let weights: [(KeyButton, CGFloat)] = [(backButton, 2), (nextKeyboardButton, 1), (deleteButton, 2)]
-            .filter { !$0.0.isHidden }
+        let stripHeight = KeyboardSizing.barHeight(content: bounds.height)
+        let strip = CGRect(x: 0, y: bounds.height - stripHeight, width: bounds.width, height: stripHeight)
+        let height = max(strip.height - gap, 0)
+        var stripButtons: [(KeyButton, CGFloat)] = [(backButton, 2), (nextKeyboardButton, 1)]
+        var stripWidth = bounds.width
+        if let delete = deleteFrame {
+            deleteButton.frame = delete
+            deleteButton.fontSize = max(min(delete.height * 0.62, delete.width * 0.85), 18)
+            // If the delete key reaches down into the strip, the strip stops short of it.
+            if delete.maxY + gap > strip.minY { stripWidth = max(delete.minX - gap / 2, 0) }
+        } else {
+            stripButtons.append((deleteButton, 2))
+        }
+        let weights = stripButtons.filter { !$0.0.isHidden }
         let total = weights.reduce(0) { $0 + $1.1 }
-        let usable = bounds.width - gap * CGFloat(weights.count + 1)
+        let usable = stripWidth - gap * CGFloat(weights.count + 1)
         var x = gap
         for (button, weight) in weights {
-            let width = usable * weight / total
-            button.frame = CGRect(x: x, y: gap / 2, width: width, height: height)
+            let width = usable * weight / max(total, 1)
+            button.frame = CGRect(x: x, y: strip.minY + gap / 2, width: width, height: height)
             button.fontSize = max(height * 0.45, 18)
             x += width + gap
         }

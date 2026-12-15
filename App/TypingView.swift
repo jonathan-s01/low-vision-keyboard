@@ -111,6 +111,15 @@ struct TypingView: View {
             }
 
             Section {
+                SettingSlider(title: "Hold More to hear the last word",
+                              valueText: seconds(typing.speakLastWordDelay),
+                              detail: "How long to hold the More key before it says the last word you typed. Letting go afterwards opens nothing.",
+                              value: model.binding(\.typing.speakLastWordDelay), range: 0.1...1, step: 0.05)
+            } header: {
+                Text("More key")
+            }
+
+            Section {
                 SettingToggle(title: "Key click sounds", needsFullAccess: true,
                               isOn: model.binding(\.typing.keySounds))
                 SettingToggle(title: "Vibration when you press a key", needsFullAccess: true,

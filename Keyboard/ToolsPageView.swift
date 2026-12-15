@@ -13,6 +13,14 @@ final class ToolsPageView: UIView {
     var onSavedText: (() -> Void)?
 
     let bar = PageBarView()
+    /// Where the letters page's delete key is. The page keeps clear of it and the bar draws delete there.
+    var deleteFrame: CGRect? {
+        didSet {
+            guard oldValue != deleteFrame else { return }
+            bar.deleteFrame = deleteFrame
+            setNeedsLayout()
+        }
+    }
     private let scroll = UIScrollView()
     private var arrows: [KeyButton] = []
     private var moves: [KeyButton] = []
@@ -103,10 +111,10 @@ final class ToolsPageView: UIView {
         super.layoutSubviews()
         let barHeight = KeyboardSizing.barHeight(content: bounds.height)
         let visible = bounds.height - barHeight
-        scroll.frame = CGRect(x: 0, y: 0, width: bounds.width, height: visible)
-        bar.frame = CGRect(x: 0, y: bounds.height - barHeight, width: bounds.width, height: barHeight)
+        let width = PageDeleteKey.widthBesideDelete(deleteFrame, pageWidth: bounds.width)
+        scroll.frame = CGRect(x: 0, y: 0, width: width, height: visible)
+        bar.frame = bounds
         let gap: CGFloat = 8
-        let width = bounds.width
         let rowHeight: CGFloat = 48
         var y = gap
 

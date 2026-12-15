@@ -21,6 +21,19 @@ extension KeyFontWeight {
     }
 }
 
+extension KeyFontWeight {
+    var symbolWeight: UIImage.SymbolWeight {
+        switch self {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        case .heavy: .heavy
+        case .black: .black
+        }
+    }
+}
+
 /// Draws one page of keys. It handles no touches, so the keyboard and the app's preview
 /// can each add their own behaviour on top.
 public final class KeyGridView: UIView {
@@ -125,7 +138,26 @@ public final class KeyGridView: UIView {
                 outline.stroke()
             }
         }
+        if placed.key.id == "page.tools", drawSymbol(KeyboardLayout.moreSymbolName, in: placed.frame, style: style) {
+            return
+        }
         drawLabel(label(for: placed.key), in: placed.frame, style: style)
+    }
+
+    /// An SF Symbol in the key's text colour, sized like a single character label.
+    /// Returns false when the symbol is missing, so the text label is drawn instead.
+    private func drawSymbol(_ name: String, in frame: CGRect, style: ResolvedKeyStyle) -> Bool {
+        let space = frame.insetBy(dx: style.borderWidth + 2, dy: style.borderWidth + 1)
+        let wanted = min(frame.height * 0.62, frame.width * 0.85) * style.fontScale
+        let configuration = UIImage.SymbolConfiguration(pointSize: max(wanted, 1), weight: style.fontWeight.symbolWeight)
+        guard space.width > 0, space.height > 0,
+              let symbol = UIImage(systemName: name, withConfiguration: configuration)?
+                .withTintColor(UIColor(style.text), renderingMode: .alwaysOriginal) else { return false }
+        let fit = min(space.width / max(symbol.size.width, 1), space.height / max(symbol.size.height, 1), 1)
+        let size = CGSize(width: symbol.size.width * fit, height: symbol.size.height * fit)
+        symbol.draw(in: CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2,
+                               width: size.width, height: size.height))
+        return true
     }
 
     /// Shrinks long labels to fit, and grows single characters to fill the key.

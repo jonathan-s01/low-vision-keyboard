@@ -4,9 +4,12 @@ import UIKit
 
 /// Keeps every subview the size of itself.
 private final class FillView: UIView {
+    var onLayout: (() -> Void)?
+
     override func layoutSubviews() {
         super.layoutSubviews()
         for view in subviews { view.frame = bounds }
+        onLayout?()
     }
 }
 
@@ -69,6 +72,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        content.onLayout = { [weak self] in self?.updateDeleteFrames() }
         wire()
         apply(loadSettings())
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: KeyboardViewController, _) in
@@ -245,6 +249,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         toolsPage.configure(themes: settings.themes, currentID: theme.id, theme: theme, policy: TouchPolicy(typing))
         cachedNeighbors = nil
         updateHeight()
+        content.setNeedsLayout()
         refreshState()
     }
 
@@ -275,6 +280,17 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     private var letterLayout: KeyboardLayout {
         KeyboardLayout.layout(for: .letters, arrangement: settings.typing.arrangement) ?? .letters
+    }
+
+    /// The More, emoji and saved text pages put delete where the letters page has it. The frame
+    /// comes from the same geometry, so it follows the number row, spacing, wide layout and screen.
+    private func updateDeleteFrames() {
+        let typing = settings.typing
+        let frame = PageDeleteKey.frame(layout: letterLayout, size: content.bounds.size, spacing: typing.keySpacing,
+                                        showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
+        toolsPage.deleteFrame = frame
+        emojiPage.deleteFrame = frame
+        savedPage.deleteFrame = frame
     }
 
     private func updateHeight() {
@@ -455,7 +471,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     }
 
     func touchAnnounce(_ key: PlacedKey) {
-        guard settings.speech.speaksCharacters else { return }
+        // With direct touch VoiceOver is silent, so exploring always says the key under the finger.
+        let directTouch = settings.typing.directTouchWithVoiceOver && UIAccessibility.isVoiceOverRunning
+        guard settings.speech.speaksCharacters || directTouch else { return }
         speech.speak([Utterance(spokenName(for: key))])
     }
 

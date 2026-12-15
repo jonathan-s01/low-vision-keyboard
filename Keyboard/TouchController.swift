@@ -249,7 +249,7 @@ final class TouchController {
         case .backspace:
             delay = policy.deleteHoldDelay
         case .page(.tools):
-            delay = TouchRules.speakLastWordDelay
+            delay = policy.speakLastWordDelay
         case .space where usesAccentsAndCursor:
             delay = policy.cursorDelay
         case .character where usesAccentsAndCursor && TouchRules.isLetter(key.key) && !accentChoices(for: key).isEmpty:

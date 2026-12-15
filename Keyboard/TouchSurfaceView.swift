@@ -115,15 +115,25 @@ final class TouchSurfaceView: UIView {
     // MARK: VoiceOver
 
     /// With direct touch, VoiceOver passes touches straight to the keyboard, as if it were off.
-    /// A view with this trait must be an element itself, so the keys are not listed separately.
+    ///
+    /// UIKit only honours `.allowsDirectInteraction` on the element VoiceOver actually focuses and
+    /// hit-tests, and VoiceOver treats an element as a leaf. So the surface becomes the one element
+    /// covering every key, and the per-key views are hidden so they can't be found underneath it. The
+    /// trait stands alone: `.keyboardKey` would make VoiceOver treat it as a key with its own typing
+    /// style. `silentOnTouch` stops VoiceOver speaking "Keyboard" on every touch, because the
+    /// keyboard's own speech names the keys. Without direct touch everything is exactly as before.
     func setDirectTouch(_ on: Bool) {
         guard on != directTouch else { return }
         directTouch = on
         isAccessibilityElement = on
         accessibilityLabel = on ? "Keyboard" : nil
-        accessibilityHint = on ? "Touches go straight to the keys" : nil
-        accessibilityTraits = on ? [.allowsDirectInteraction, .keyboardKey] : []
+        accessibilityHint = on ? "Touch and slide to hear keys, lift to type" : nil
+        accessibilityTraits = on ? .allowsDirectInteraction : []
+        accessibilityDirectTouchOptions = on ? .silentOnTouch : []
         accessibilityElements = on ? nil : elements
+        elements.forEach { $0.isHidden = on }
+        // VoiceOver keeps the tree it already read until told it changed.
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 
     /// Keeps the same views while the keys stay the same, so VoiceOver's focus isn't lost.
@@ -137,6 +147,7 @@ final class TouchSurfaceView: UIView {
             elements.forEach { $0.removeFromSuperview() }
             elements = infos.map { KeyAccessibilityView(placed: $0.placed) }
             elements.forEach(addSubview)
+            elements.forEach { $0.isHidden = directTouch }
             if !directTouch { accessibilityElements = elements }
         }
         let outset = max(spacing, 0) / 2

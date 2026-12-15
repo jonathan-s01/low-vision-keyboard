@@ -26,6 +26,25 @@ enum KeyboardSizing {
     }
 }
 
+enum PageDeleteKey {
+    /// Where the letters page draws its delete key, in the coordinates of a page the same size as the
+    /// key grid. The More, emoji and saved text pages put their delete key exactly here, so the
+    /// finger finds it in the same place. It comes from the same geometry the letters page uses.
+    static func frame(layout: KeyboardLayout, size: CGSize, spacing: Double, showsNumberRow: Bool,
+                      numberRowGap: Double) -> CGRect? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let geometry = KeyboardGeometry(layout: layout, size: size, spacing: spacing,
+                                        showsNumberRow: showsNumberRow, numberRowGap: numberRowGap)
+        return geometry.keys.first { $0.key.action == .backspace }?.frame
+    }
+
+    /// The width a page has left beside the delete key, so nothing sits under it.
+    static func widthBesideDelete(_ delete: CGRect?, pageWidth: CGFloat, gap: CGFloat = 4) -> CGFloat {
+        guard let delete else { return pageWidth }
+        return max(min(delete.minX - gap, pageWidth), 0)
+    }
+}
+
 enum SpeechParameters {
     static let lowPitch: Float = 0.7
 
@@ -46,6 +65,7 @@ struct TouchPolicy: Equatable {
     var restDelay: Double
     var deleteRepeatDelay: Double
     var deleteRepeatInterval: Double
+    var speakLastWordDelay: Double
 
     init(_ typing: TypingSettings) {
         allowsSwipe = typing.allowsSwipe
@@ -53,6 +73,7 @@ struct TouchPolicy: Equatable {
         restDelay = max(typing.restDelay, 0.1)
         deleteRepeatDelay = max(typing.deleteRepeatDelay, 0.1)
         deleteRepeatInterval = max(typing.deleteRepeatInterval, 0.03)
+        speakLastWordDelay = max(typing.speakLastWordDelay, 0.1)
     }
 
     /// Holds start after the rest delay, so resting always means exploring first.
@@ -62,7 +83,7 @@ struct TouchPolicy: Equatable {
 }
 
 enum TouchRules {
-    /// Holding More longer than this speaks the last word instead of opening the page.
+    /// The standard hold on More before it speaks the last word instead of opening the page.
     static let speakLastWordDelay = 0.25
 
     /// More than about half a key.

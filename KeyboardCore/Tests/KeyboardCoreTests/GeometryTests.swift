@@ -20,6 +20,19 @@ struct GeometryTests {
         }
     }
 
+    @Test func moreKeyIsAsNarrowAsEmojiAndSpaceTakesTheRest() {
+        for hidden in [Set<String>(), ["nextKeyboard"]] {
+            let geometry = KeyboardGeometry(layout: .letters, size: size, spacing: 4, hidden: hidden)
+            func frame(_ id: String) -> CGRect { geometry.keys.first { $0.key.id == id }!.frame }
+            #expect(abs(frame("page.tools").width - frame("page.emoji").width) < 0.001)
+            #expect(frame("page.tools").width < frame("return").width)
+            #expect(frame("space").width > frame("page.tools").width * 2.5)
+            #expect(geometry.keys.first { $0.key.id == "page.tools" }?.key.spokenName == "more")
+        }
+        let rowWidth = KeyboardLayout.letters.rows.last!.reduce(0) { $0 + $1.width }
+        #expect(rowWidth == 10)
+    }
+
     @Test func hidingAKeyKeepsThemePositions() {
         let full = KeyboardGeometry(layout: .letters, size: size, spacing: 4)
         let hidden = KeyboardGeometry(layout: .letters, size: size, spacing: 4, hidden: ["nextKeyboard"])

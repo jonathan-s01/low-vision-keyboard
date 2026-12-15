@@ -8,6 +8,14 @@ final class SavedTextPageView: UIView {
     var onSelect: ((SavedText) -> Void)?
 
     let bar = PageBarView()
+    /// Where the letters page's delete key is. The page keeps clear of it and the bar draws delete there.
+    var deleteFrame: CGRect? {
+        didSet {
+            guard oldValue != deleteFrame else { return }
+            bar.deleteFrame = deleteFrame
+            setNeedsLayout()
+        }
+    }
     private let scroll = UIScrollView()
     private let emptyLabel = UILabel()
     private var buttons: [KeyButton] = []
@@ -50,17 +58,18 @@ final class SavedTextPageView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let barHeight = KeyboardSizing.barHeight(content: bounds.height)
-        scroll.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - barHeight)
-        bar.frame = CGRect(x: 0, y: bounds.height - barHeight, width: bounds.width, height: barHeight)
+        let width = PageDeleteKey.widthBesideDelete(deleteFrame, pageWidth: bounds.width)
+        scroll.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height - barHeight)
+        bar.frame = bounds
         let gap: CGFloat = 8
         let height = max(min(scroll.bounds.height / 3, 80), 60)
         var y = gap
         for button in buttons {
             button.fontSize = height * 0.42
-            button.frame = CGRect(x: gap, y: y, width: bounds.width - gap * 2, height: height)
+            button.frame = CGRect(x: gap, y: y, width: width - gap * 2, height: height)
             y += height + gap
         }
         emptyLabel.frame = scroll.bounds.insetBy(dx: 16, dy: 8)
-        scroll.contentSize = CGSize(width: bounds.width, height: buttons.isEmpty ? 0 : y)
+        scroll.contentSize = CGSize(width: width, height: buttons.isEmpty ? 0 : y)
     }
 }

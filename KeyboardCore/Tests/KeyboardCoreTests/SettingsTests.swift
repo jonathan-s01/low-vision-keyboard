@@ -68,12 +68,14 @@ import Testing
     var typing = json["typing"] as! [String: Any]
     typing["keyPopupSize"] = nil
     typing["directTouchWithVoiceOver"] = nil
+    typing["speakLastWordDelay"] = nil
     json["typing"] = typing
     let data = try JSONSerialization.data(withJSONObject: json)
     #expect(String(decoding: data, as: UTF8.self).contains("bubble") == false)
     let loaded = try KeyboardSettings.decoded(from: data)
     #expect(loaded.typing.keyPopupSize == .medium)
     #expect(loaded.typing.directTouchWithVoiceOver == false)
+    #expect(loaded.typing.speakLastWordDelay == 0.25)
     #expect(loaded.themes == settings.themes)
 }
 

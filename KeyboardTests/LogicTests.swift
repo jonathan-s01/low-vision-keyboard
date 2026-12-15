@@ -297,9 +297,33 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(CursorOffset.value(for: .lineDown, passed: "", hasContext: false), 0)
     }
 
+    func testPageDeleteKeyMatchesTheLettersPage() {
+        let size = CGSize(width: 430, height: 300)
+        for (layout, number, gap, spacing) in [(KeyboardLayout.letters, false, 0.0, 4.0), (.letters, true, 10, 4),
+                                               (.letters, true, 0, 8), (.wideLetters, false, 0, 4)] {
+            let geometry = KeyboardGeometry(layout: layout, size: size, spacing: spacing, showsNumberRow: number,
+                                            hidden: ["nextKeyboard"], numberRowGap: gap)
+            let letters = geometry.keys.first { $0.key.action == .backspace }!.frame
+            let page = PageDeleteKey.frame(layout: layout, size: size, spacing: spacing, showsNumberRow: number,
+                                           numberRowGap: gap)
+            XCTAssertEqual(page, letters)
+            let beside = PageDeleteKey.widthBesideDelete(page, pageWidth: size.width)
+            XCTAssertLessThan(beside, letters.minX)
+            XCTAssertGreaterThan(beside, size.width / 2)
+        }
+        XCTAssertNil(PageDeleteKey.frame(layout: .letters, size: .zero, spacing: 4, showsNumberRow: false, numberRowGap: 0))
+        XCTAssertEqual(PageDeleteKey.widthBesideDelete(nil, pageWidth: 400), 400)
+    }
+
     func testHoldingMoreBeatsTheRestDelay() {
         XCTAssertEqual(TouchRules.speakLastWordDelay, 0.25)
+        XCTAssertEqual(TouchPolicy(TypingSettings()).speakLastWordDelay, TouchRules.speakLastWordDelay)
         XCTAssertLessThan(TouchRules.speakLastWordDelay, TouchPolicy(TypingSettings()).restDelay)
+        var typing = TypingSettings()
+        typing.speakLastWordDelay = 0.8
+        XCTAssertEqual(TouchPolicy(typing).speakLastWordDelay, 0.8)
+        typing.speakLastWordDelay = 0
+        XCTAssertEqual(TouchPolicy(typing).speakLastWordDelay, 0.1)
     }
 
     func testPopupStaysInside() {

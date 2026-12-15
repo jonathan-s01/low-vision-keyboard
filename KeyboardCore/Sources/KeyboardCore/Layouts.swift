@@ -68,6 +68,11 @@ extension KeyboardLayout {
             action: .page(page), category: .action, width: width)
     }
 
+    /// The More key shows four arrows pointing out. KeyGridView draws the SF Symbol
+    /// `arrow.up.and.down.and.arrow.left.and.right` for it and falls back to this character.
+    public static let moreLabel = "✥"
+    public static let moreSymbolName = "arrow.up.and.down.and.arrow.left.and.right"
+
     /// 123 or ABC, the globe when iOS asks for one, emoji, space, More and return.
     /// The globe is hidden by the keyboard unless `needsInputModeSwitchKey` is true, and its width
     /// then goes to the space bar. Return is as wide as the 123 key.
@@ -79,8 +84,8 @@ extension KeyboardLayout {
                 action: .nextKeyboard, category: .action, width: 1.25),
             pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.25),
             Key(id: "space", label: "space", spokenName: "space", action: .space,
-                category: .space, width: 3),
-            pageKey(.tools, label: "More", spoken: "more", width: 1.5),
+                category: .space, width: 3.25),
+            pageKey(.tools, label: moreLabel, spoken: "more", width: 1.25),
             Key(id: "return", label: "⏎", spokenName: "return", action: .returnKey,
                 category: .action, width: 1.5),
         ]

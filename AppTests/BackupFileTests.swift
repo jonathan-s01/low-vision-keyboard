@@ -60,6 +60,10 @@ final class BackupFileTests: XCTestCase {
         XCTAssertEqual(result.typing.emojiSize, 24)
         XCTAssertEqual(result.typing.deleteRepeatDelay, 1.5)
         XCTAssertEqual(result.typing.deleteRepeatInterval, 0.03)
+        XCTAssertEqual(BackupFile.sanitized(TypingSettings()).speakLastWordDelay, 0.25)
+        var slow = TypingSettings()
+        slow.speakLastWordDelay = 99
+        XCTAssertEqual(BackupFile.sanitized(slow).speakLastWordDelay, 1)
         XCTAssertEqual(result.speech.rate, 1)
         XCTAssertEqual(result.speech.volume, 0)
     }

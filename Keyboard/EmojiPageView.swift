@@ -11,6 +11,14 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     var onSpeak: ((String) -> Void)?
 
     let bar = PageBarView()
+    /// Where the letters page's delete key is. The page keeps clear of it and the bar draws delete there.
+    var deleteFrame: CGRect? {
+        didSet {
+            guard oldValue != deleteFrame else { return }
+            bar.deleteFrame = deleteFrame
+            setNeedsLayout()
+        }
+    }
     private let jumpBar = UIScrollView()
     private var jumpButtons: [KeyButton] = []
     private let flow = UICollectionViewFlowLayout()
@@ -114,7 +122,8 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         super.layoutSubviews()
         let barHeight = KeyboardSizing.barHeight(content: bounds.height)
         let jumpHeight: CGFloat = 52
-        jumpBar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: jumpHeight)
+        let width = PageDeleteKey.widthBesideDelete(deleteFrame, pageWidth: bounds.width)
+        jumpBar.frame = CGRect(x: 0, y: 0, width: width, height: jumpHeight)
         var x: CGFloat = 6
         for button in jumpButtons {
             button.fontSize = 28
@@ -122,9 +131,9 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
             x += 58
         }
         jumpBar.contentSize = CGSize(width: x, height: jumpHeight)
-        collection.frame = CGRect(x: 0, y: jumpHeight, width: bounds.width,
+        collection.frame = CGRect(x: 0, y: jumpHeight, width: width,
                                   height: max(bounds.height - barHeight - jumpHeight, 0))
-        bar.frame = CGRect(x: 0, y: bounds.height - barHeight, width: bounds.width, height: barHeight)
+        bar.frame = bounds
         overlay.frame = bounds
         search.frame = bounds
         flow.invalidateLayout()

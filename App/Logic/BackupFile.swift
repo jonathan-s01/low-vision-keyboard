@@ -108,6 +108,7 @@ enum BackupFile {
         t.emojiSize = ThemeFile.clamp(t.emojiSize, 24...80, fallback: 44)
         t.deleteRepeatDelay = ThemeFile.clamp(t.deleteRepeatDelay, 0.2...1.5, fallback: 0.5)
         t.deleteRepeatInterval = ThemeFile.clamp(t.deleteRepeatInterval, 0.03...0.4, fallback: 0.12)
+        t.speakLastWordDelay = ThemeFile.clamp(t.speakLastWordDelay, 0.1...1, fallback: 0.25)
         return t
     }
 
