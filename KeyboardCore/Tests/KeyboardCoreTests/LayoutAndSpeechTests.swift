@@ -187,7 +187,7 @@ private func quiet() -> SpeechPlanner {
     var settings = SpeechSettings()
     settings.setAlwaysSpeaking(.space, true)
     let layout = KeyboardLayout.letters
-    let space = layout.rows[3][3]
+    let space = layout.rows[3][2]
     let position = layout.position(of: "space")!
     #expect(settings.alwaysSpeaks(space, at: position))
     #expect(!settings.alwaysSpeaks(layout.rows[0][0], at: KeyPosition(row: 0, column: 0)))
