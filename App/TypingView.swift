@@ -69,9 +69,6 @@ struct TypingView: View {
                               valueText: "\(Int((typing.heightFraction * 100).rounded())) percent of the screen height",
                               detail: "Up to about half the screen.",
                               value: model.binding(\.typing.heightFraction), range: 0.25...0.5, step: 0.01)
-                SettingSlider(title: "Emoji size",
-                              valueText: "\(Int(typing.emojiSize)) points",
-                              value: model.binding(\.typing.emojiSize), range: 24...80, step: 2)
                 SettingToggle(title: "Show a bubble above the pressed key",
                               detail: "A big copy of the key appears above it while you press it.",
                               isOn: model.binding(\.typing.showsKeyPopup))
@@ -85,6 +82,25 @@ struct TypingView: View {
                               isOn: model.binding(\.typing.showsPreviewStrip))
             } header: {
                 Text("Size and layout")
+            }
+
+            Section {
+                SettingSlider(title: "Emoji size",
+                              valueText: "\(Int(typing.emojiSize)) points",
+                              detail: "The size of emoji in the favourites and categories.",
+                              value: model.binding(\.typing.emojiSize), range: 24...80, step: 2)
+                SettingSlider(title: "Emoji size in search results",
+                              valueText: "\(Int(typing.emojiSearchSize)) points",
+                              detail: "Smaller than the page, so more results show above the search keys.",
+                              value: model.binding(\.typing.emojiSearchSize), range: 20...64, step: 2)
+                SettingSlider(title: "Emoji keyboard height",
+                              valueText: "\(Int((typing.emojiKeyboardHeightFraction * 100).rounded())) percent of the screen height",
+                              detail: "Only for the Accessible Emoji keyboard. Searching makes it taller for a while.",
+                              value: model.binding(\.typing.emojiKeyboardHeightFraction), range: 0.25...0.6, step: 0.01)
+            } header: {
+                Text("Emoji keyboard")
+            } footer: {
+                Text("Add Accessible Emoji as a second keyboard in Setup.")
             }
 
             Section {

@@ -10,7 +10,7 @@ struct SetupView: View {
                 step(2, "Tap Keyboards.")
                 step(3, "Turn on Accessible Keyboard.")
                 step(4, "Turn on Allow Full Access. The keyboard still types without it, but speech, sounds and vibration need it.")
-                step(5, "Open any app where you type. Press and hold the globe key or the emoji key, then choose Accessible Keyboard. Or tap the globe key until it appears.")
+                step(5, "Open any app where you type. Press and hold the globe key, then choose Accessible Keyboard. Or tap the globe key until it appears.")
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
@@ -18,6 +18,16 @@ struct SetupView: View {
                 }
             } header: {
                 Text("Turn the keyboard on")
+            }
+
+            Section {
+                step(1, "Open Settings, then General, Keyboard, Keyboards, Add New Keyboard.")
+                step(2, "Under Third-Party Keyboards, choose Accessible Emoji.")
+                step(3, "Tap Accessible Emoji in the list, then turn on Allow Full Access. Recent emoji, speech, sounds and vibration need it. Emoji still type without it.")
+                step(4, "In a text field, press and hold the globe key and choose Accessible Emoji. The globe on the emoji keyboard takes you back.")
+                Text("The main keyboard no longer has an emoji key. Accessible Emoji is a second keyboard, with your favourites, recent emoji, categories along the bottom and search. It uses the same look as your main keyboard.")
+            } header: {
+                Text("Add the emoji keyboard")
             }
 
             Section {

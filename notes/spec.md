@@ -1,6 +1,6 @@
 # Keyboard spec
 
-Draft 4, 2026-12-15. Updated after the second test on an iPhone 15 Pro Max.
+Draft 5, 2026-12-15. Updated after the third test on an iPhone 15 Pro Max.
 
 Test devices: iPhone 15 Pro Max and an iPad. Jonathan uses VoiceOver, Zoom and Larger Text, so the keyboard has to work with all three. There is no paid Apple Developer account for now.
 
@@ -26,7 +26,8 @@ These shape everything below. Sources are in [research-ios-limits.md](research-i
 | Part | Job |
 |---|---|
 | App | Edit themes with a live preview, change settings, practise typing, guide setup |
-| Keyboard extension | Draw keys, type, speak, show emoji |
+| Keyboard extension | Draw keys, type, speak, arrows and tools, saved text |
+| Emoji keyboard extension | A second keyboard, "Accessible Emoji", for emoji only. It shares settings, themes and speech through the app group. Code that both keyboards use lives in `Shared/`, emoji-only code in `Emoji/` |
 | KeyboardCore | Shared layouts, themes, bulk styling, contrast maths and speech rules, tested without a phone |
 
 The app saves settings to a shared App Group container, and the keyboard only reads them. Apple's documentation says reading works without Full Access, but an Apple support reply says otherwise, so this is tested first too. If reading fails, the keyboard uses a built-in high-contrast theme and says why in the app.
@@ -83,8 +84,8 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 ## 4. Typing
 
 - Letters, numbers and symbols pages, shift, caps lock, space, return, delete with repeat.
-- The bottom row on all three pages is: 123 (or ABC), emoji, space, More and return. A globe (next keyboard) key sits after 123 only when iOS asks for one, and its width then goes to the space bar. The More key shows a small four-way arrows symbol (the SF Symbol arrow.up.and.down.and.arrow.left.and.right, in the key's text colour, scaled by the label size) instead of a word, is as wide as the emoji key, and VoiceOver still calls it "More". The space bar takes the width it saved. Return shows the ⏎ symbol and is as wide as the 123 key. VoiceOver says what it really does, such as "Send", "Go" or "Return". More opens the arrows and tools page, which also has a Saved text button. There is no separate saved text key.
-- Delete and the key at the bottom left (123 on letters, ABC on every other page) never change size or place. The numbers, symbols, More, emoji and saved text pages all take their frames from the letters page's geometry (`KeyboardGeometry` with `matching:` for the numbers and symbols pages, `PageKeyFrames` for the others), so it follows the number row, spacing, wide arrangement and iPad. On the numbers and symbols pages the whole bottom row and the two ends of the row above it (the #+= or 123 key where shift is, and delete) match the letters page too, and the rows above share the room that is left. Hold to repeat works for delete everywhere. On the other pages the content keeps clear of the delete column and sits above the bottom row, where ABC, and the globe when iOS asks for one, are drawn.
+- The bottom row on all three pages is: 123 (or ABC), space, More and return. There is no emoji key: emoji is a separate keyboard (see section 7), and the width it had went to the space bar. A globe (next keyboard) key sits after 123 only when iOS asks for one, and its width then goes to the space bar. The More key shows a small four-way arrows symbol (the SF Symbol arrow.up.and.down.and.arrow.left.and.right, in the key's text colour, scaled by the label size) instead of a word, and VoiceOver still calls it "More". The space bar takes the width that was saved. Return shows the ⏎ symbol and is as wide as the 123 key. VoiceOver says what it really does, such as "Send", "Go" or "Return". More opens the arrows and tools page, which also has a Saved text button. There is no separate saved text key.
+- Delete and the key at the bottom left (123 on letters, ABC on every other page) never change size or place. The numbers, symbols, More and saved text pages, and the emoji keyboard, all take their frames from the letters page's geometry (`KeyboardGeometry` with `matching:` for the numbers and symbols pages, `PageKeyFrames` for the others; `PageKeyFrames` is anchored to the bottom edge, so a page that is taller than the letters page, because it also covers the preview strip or grows while searching, keeps these keys the same distance from the bottom), so it follows the number row, spacing, wide arrangement and iPad. On the numbers and symbols pages the whole bottom row and the two ends of the row above it (the #+= or 123 key where shift is, and delete) match the letters page too, and the rows above share the room that is left. Hold to repeat works for delete everywhere. On the other pages the content keeps clear of the delete column and sits above the bottom row, where ABC, and the globe when iOS asks for one, are drawn.
 - Numbers page, following Apple's: 1 to 0; a row of common symbols (# % * + = ~ < > € £); - / : ; ( ) $ & @ "; then #+=, _ . , ? ! ' … and delete. Symbols page: [ ] { } # % ^ * + =; _ \ | ~ < > € £ ¥ •; then 123, " . , ? ! ' … and delete. Every key in those rows is as wide as a letter key. No symbol appears twice on a page. Key ids are unchanged apart from the new keys, so theme rules by id, category or column keep working; rules by row number on the numbers page now count the new symbol row as row 2, which moves the later rows down one. Five rows share the height the letters page has, so each upper row is about two thirds as tall as a letter row. When that would be under 36 points (a phone in landscape), the page falls back to Apple's four rows. The swipe decoder only ever looks at the letters page.
 - Holding 123 on the letters page for 0.4 seconds (adjustable from 0.2 to 1.5 seconds in the Typing settings, under 123 key) opens the saved text page directly, and letting go types nothing. A tap still opens the numbers page. It is a separate time from More's because More must win against the half second resting delay, while 123 can wait a little longer so a normal tap never opens saved text by accident. VoiceOver users get a "Saved text" action on that key. It doesn't work with Type on touch.
 - Holding More for more than a quarter of a second (adjustable from 0.1 to 1 second in the Typing settings, as are the delete hold time and repeat speed) says the last word typed, even when speech of words is off, and letting go afterwards doesn't open the page. VoiceOver users get a "Speak last word" action on the More key. Speech still needs Full Access.
@@ -94,6 +95,7 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 - Holding a letter shows accents as large choices inside the keyboard.
 - Holding space and sliding moves the cursor.
 - Adjustable delete repeat delay, hold time and repeat speed, and a second threshold (Typing settings, 1 to 6 seconds, 2 by default, counted from first touch and never sooner than half a second after repeating starts). Before it, a held delete removes one character per repeat. After it, each repeat removes one whole word, with any spaces or punctuation after it (a line break is removed on its own), at a steady pace of 0.3 to 0.6 seconds that follows the repeat speed. Whole words were chosen over a faster repeat because the pace stays predictable, the person can stop on a word boundary, and each deleted word is spoken whole in the lower pitch, not letter by letter. Lifting the finger stops it, and at most one word too many goes.
+- With VoiceOver direct touch, deleting must not make VoiceOver's boundary "bump". The cause hasn't been found without a phone. Nothing in the keyboard posts an accessibility notification when a letter is deleted, and the end-of-text signal (a warning haptic, only for a held delete, only when sure) is not used for a single delete. Section 4 lists what was changed to leave VoiceOver's tree alone, and the Try it list has a way to narrow it down.
 - Holding delete (or an arrow held on the More page) stops repeating when nothing is left before the cursor, and plays one longer, stronger "end" haptic (a warning-style notification haptic, only with Full Access and haptics on) once. No more key haptics or delete speech after that. "Nothing left" is judged only when it is sure: the text field is empty, or iOS shows nothing before the cursor and the text around the cursor stays unchanged for a quarter of a second. Apps that hide their text never trigger it, so delete keeps working there. Dragging on the space bar gives the same end haptic once when the cursor reaches the start or end of the text iOS shows, and again only after the cursor has moved off the edge.
 - The return key's label follows the text field, such as "search" or "send".
 - A next keyboard key appears whenever iOS asks for one, between 123 and emoji.
@@ -114,6 +116,8 @@ This is essential, because Jonathan uses it constantly. It is in the first relea
 - Works with any theme, height and screen size, in portrait and landscape.
 - VoiceOver normally takes over touches. The setting "Direct touch with VoiceOver" (off by default, in the Speech screen) makes the key surface one VoiceOver element carrying the direct interaction trait (and "silent on touch"), with the per-key views hidden, because VoiceOver only honours the trait on the element it focuses. Touches then reach the keyboard's own handling: sliding says the key under the finger (even if "characters" speech is off), lifting types, and swiping, accents and hold delete work as with VoiceOver off. VoiceOver's Typing Style set to Touch Typing is an alternative that needs no setting here. This needs testing on a real phone.
 - With VoiceOver on and direct touch off, every key is a small real view laid over its key, so VoiceOver finds the right key and every row can be reached. Building frames by hand with accessibility frame conversion was unreliable inside a keyboard extension.
+- VoiceOver's own typing styles (Touch Typing, Direct Touch Typing) are not known to work with the per-key views, and we can't tell why without a phone. What the code now guarantees: each key view has exactly the keyboard key trait, activating it types by the same path as a tap (`TouchController.accessibilityActivated`), and if VoiceOver sends a touch at the key's middle instead (the key views take no touches, so the surface receives it) that types the same key. A key reached both ways within a quarter of a second types once (`CommitDeduper`). The setting "Direct touch with VoiceOver" is the supported route, and it works.
+- With direct touch on, the hidden per-key views are left alone on every edit, so VoiceOver has no reason to rebuild what it reads when a letter is deleted.
 - Decoding happens on the device, and swipes are never saved.
 
 ## 5. Large preview strip
@@ -145,18 +149,23 @@ Rules, following VoiceOver's habits:
 
 ## 7. Emoji
 
-- Its own page, with large emoji and an adjustable size.
-- A block of 10 favourites comes first. Jonathan picks the emoji and their order in the app, and the block never rearranges itself. This replaces recents.
-- Categories first, then skin tones and search by name.
-- Speaks the emoji name when speech is on.
-- Uses the phone's own emoji font, with no image files, to save memory.
+Emoji is its own keyboard, "Accessible Emoji" (bundle id `com.jonathansieswerda.accessiblekeyboard.emoji`), added in Settings, General, Keyboard, Keyboards. The main keyboard has no emoji key. Both read the same settings file in the app group and use the same themes and speech.
+
+- Uses the phone's own emoji font, with no image files, to save memory. The emoji list loads when the keyboard first appears, away from the main thread, and is dropped on a memory warning.
+- Its height has its own setting (25 to 60 percent of the screen height, 40 by default) in the app's Typing screen. While searching it grows taller, to at most about 62 percent of the screen.
+- The page keeps delete, the globe and return where the letters page has them (`EmojiPageLayout`, from `PageKeyFrames`): delete in its place, the globe (only when iOS asks for one) at the bottom left where 123 is, Return where More is, and Search under delete where return is. Space is left out: there is no room for it beside a category bar that still shows several categories.
+- The room left of delete scrolls: favourites first (up to 20, a block that only the person changes in the app, and the block never rearranges itself), then every category. Favourites saved when the limit was ten still load.
+- The column above delete holds recent emoji, newest first. They are kept in a small file in the app group (`recent-emoji.json`) only with Full Access, and in memory for the session without it. Tapping in the column doesn't reorder it under the finger. Recents never change the favourites.
+- The category bar runs along the bottom, between the globe and Return. It scrolls sideways only: it can't be moved up or down (that was the old bug: the safe area added vertical scroll room, so a slanted drag hid every symbol). Each symbol is at least 44 points wide.
+- Long press an emoji with skin tones to choose one. Speaks the emoji name when speech is on.
+- Search (the magnifier under delete): the keyboard grows taller. The top area shows the matching emoji (scrolling) on the left two thirds and the query on the right third. The letter keys take the letters page's own frames, so delete is exactly where it always is. Cancel sits where the globe is and Done where return is, and space fills the row between. Names match by the start of every typed word. Emoji size is set separately for the page and for search results (Typing, Emoji keyboard).
 
 ## 8. Saved text
 
 A page of large buttons that each type a saved piece of text, such as an email address, postal address or phone number.
 
 - Each one has a short name, the text it types, and an optional emoji. They are added and ordered in the app.
-- Opens from the Saved text button on the More page. The name is spoken when speech is on.
+- Opens from the Saved text button on the More page, or by holding 123. The name is spoken when speech is on.
 - Buttons use the theme's colours.
 - Not meant for passwords, because the text is stored without extra protection. The app says so.
 
@@ -164,14 +173,14 @@ A page of large buttons that each type a saved piece of text, such as an email a
 
 Opens from the More key. Moving the cursor is the top priority here.
 
-- Very large left and right arrows, which repeat when held.
-- Word left, word right, start of paragraph and end of paragraph.
-- Each move speaks the character or words the cursor passed. Reaching the edge of the visible text says "start" or "end".
-- Up and down move to the same column in the previous or next line. A line here is the text between new line characters, because iOS doesn't tell keyboards where a long line wraps on screen. The column counts characters from the start of the line. With no line above or below in the text iOS shows, the cursor goes to the start or the end. Each move says the line it lands in.
-- A Saved text button opens the saved text page.
-- The arrows are laid out like a direction pad (left and right tall, up and down stacked between them), drawn as SF Symbols that scale with their key. The pad is sized to fit the page's visible room, so it is whole at every screen size, in landscape and on an iPad. Each key is at most 56 points tall and 1.8 times as wide, and the pad is centred. The other buttons scroll below it.
-- "Read sentence" speaks the last sentence, and "Read all" speaks all the text iOS shows the keyboard. That may not be the whole message.
-- Theme buttons switch looks quickly. The choice is remembered when Full Access is on.
+- The page covers the whole keyboard, including the room the preview strip uses on the letters page, which is hidden on this page. The old page left the strip showing as a thick bar above the arrows.
+- The direction pad is two rows of three equal keys: left, up, right, then previous word, down, next word. All repeat when held, and each move speaks the character or words the cursor passed. Reaching the edge says "start" or "end". Previous and next word use the same word characters as word delete (`CursorMovement` and `DeleteRules` share them, with a test): spaces and punctuation first, then one word.
+- Under the pad: start of paragraph, end of paragraph and Themes. The pad and this row take the room left of delete, at most 72 points tall each. When the room is too short for comfortable keys (landscape on a small phone), the pad keeps the room and the row below it scrolls.
+- Up and down move to the same column in the previous or next line. A line here is the text between new line characters, because iOS doesn't tell keyboards where a long line wraps on screen.
+- Above delete: Speak word and Speak sentence, which say the word or sentence the cursor is in (`CursorMovement.wordAtCursor`, `sentenceAtCursor`), from the text iOS shows. Like all speech they need Full Access.
+- In the bottom row, right of ABC (and the globe): Saved text, Paste and Read all. Paste types what is on the clipboard and needs Full Access (it is dimmed without). Read all speaks the text iOS shows the keyboard, which may not be the whole message. Select all and Copy are not offered: a keyboard can't select or read a selection reliably.
+- Themes opens a page of its own, a list with a Back button in the first bottom slot. The choice is remembered when Full Access is on. Leaving the page returns it to the tools.
+- Everything is laid out by `ToolsPageLayout` from the letters page's key frames, so it adapts to the number row, wide layout, landscape and iPad, and is tested at several sizes.
 
 ## 9. Feedback
 

@@ -138,4 +138,29 @@ final class EmojiLayoutTests: XCTestCase {
         let bigger = EmojiSearchLayout.extraHeight(lettersHeight: 287, currentHeight: 341, screenHeight: 932, emojiSize: 60)
         XCTAssertGreaterThanOrEqual(bigger, normal)
     }
+
+    func testEmojiKeyboardHeightFollowsItsOwnSetting() {
+        let phone = CGSize(width: 430, height: 932)
+        let normal = KeyboardSizing.emojiHeight(screen: phone, fraction: 0.4, isPad: false)
+        XCTAssertEqual(normal, 932 * 0.4, accuracy: 0.001)
+        XCTAssertGreaterThan(KeyboardSizing.emojiHeight(screen: phone, fraction: 0.6, isPad: false), normal)
+        XCTAssertLessThanOrEqual(KeyboardSizing.emojiHeight(screen: phone, fraction: 2, isPad: false), 480)
+        XCTAssertGreaterThanOrEqual(KeyboardSizing.emojiHeight(screen: phone, fraction: 0, isPad: false), 216)
+        XCTAssertGreaterThanOrEqual(KeyboardSizing.emojiHeight(screen: CGSize(width: 852, height: 393), fraction: 0.25, isPad: false), 160)
+    }
+
+    /// VoiceOver may type a key by activating it or by sending a touch. Either way, one key types once.
+    func testAKeyTypedTwoWaysAtOnceTypesOnce() {
+        var deduper = CommitDeduper()
+        XCTAssertTrue(deduper.shouldCommit(id: "a", source: .accessibility, at: 10))
+        XCTAssertFalse(deduper.shouldCommit(id: "a", source: .touch, at: 10.05))
+        // A different key, or a later press, is always typed.
+        XCTAssertTrue(deduper.shouldCommit(id: "b", source: .touch, at: 10.06))
+        XCTAssertTrue(deduper.shouldCommit(id: "b", source: .accessibility, at: 11))
+        // The same source twice is a real double tap.
+        XCTAssertTrue(deduper.shouldCommit(id: "b", source: .accessibility, at: 11.01))
+        XCTAssertTrue(deduper.shouldCommit(id: "b", source: .touch, at: 11.02) == false)
+        XCTAssertTrue(deduper.shouldCommit(id: "b", source: .touch, at: 12))
+        XCTAssertTrue(deduper.shouldCommit(id: "b", source: .touch, at: 12.05))
+    }
 }
