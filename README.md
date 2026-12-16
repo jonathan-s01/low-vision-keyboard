@@ -1,44 +1,45 @@
 # Accessible iOS Keyboard
 
-A fully customizable visual keyboard for iPhone that makes typing easier with low vision. The name is a working title.
+A customizable keyboard for iPhone and iPad, made to make typing easier with low vision. It comes with an app for styling the keys, and a second keyboard just for emoji.
 
-Status: first version built, not yet tried on a phone. See the [keyboard spec](notes/spec.md) and [how to install it](notes/install-on-iphone.md).
+Status: early and in daily testing on an iPhone 15 Pro Max. It isn't on the App Store, so you build it yourself with Xcode.
 
-## What it should do
+## Features
 
 **Look**
-- Set each key's background, border, text colour, font weight and contrast
-- Customize the keyboard's own background
+- Style each key's background, border, text colour, font weight, label size and corners, with contrast checks
+- Style whole rows, columns, key types or alternating grids at once
+- Themes, with automatic light and dark themes, plus export and import of theme files
+- Large key bubbles, up to a huge size, styled per key
+- A gap or divider line between the number row and the letters
 
-**Smart setup**
-- Style whole rows, columns or alternating grids at once, without editing every key
+**Typing**
+- Swipe typing that uses the previous word to guess better, and autocorrect that leaves your own text replacements alone
+- Labels in capitals by default, switchable
+- An arrows page with cursor keys, word jumps, speak word and sentence, paste and read all
+- Saved text for things you type often, like email addresses
+- The return key shows Done, Go, Search and so on when the field asks for it
+- Adjustable hold times for delete, which speeds up to whole words, and for the More and 123 keys
 
-**Speak while typing**
-- Speak letters, words and characters, each of which can be turned on or off
-- Speak what is left of a partial word while deleting, where iOS lets the keyboard see the text field
-- Where it can't, skip that or use a simpler, less exact version
+**Speech and VoiceOver**
+- Speaks letters, words and deleted text (deletions in a lower pitch, like VoiceOver), with "cap" for capitals
+- Always speak chosen keys, such as numbers
+- Works with VoiceOver, with an optional direct touch mode so you can slide to hear keys and lift to type
 
-**Dictation and emoji**
-- Use Apple's dictation button in the bar below the keyboard
-- Include its own emoji keyboard
+**Emoji keyboard**
+- Unicode's official categories and names, 15 favourites in your own order, recents and search
 
-**More accessibility features**
-- Other helpful ideas, to be proposed and chosen
+Apple's dictation button stays available in the bar below the keyboard.
 
-What iOS allows is covered in the [research notes](notes/research-ios-limits.md).
+## Privacy
 
-## Contents
+The keyboards contain no network code. Typed text is never saved or logged. Speech, sounds, vibration, paste and saving recents need Full Access, and the app explains what each one uses it for. Don't put passwords in saved text. Backup files include your saved text.
 
-- `App/`: the app for editing themes and settings
-- `Keyboard/`: the keyboard itself
-- `KeyboardCore/`: shared layouts, themes, speech rules, swipe typing and autocorrect
-- `Checks/`: runs the app and keyboard logic tests on a Mac
-- `notes/`: spec, research and install steps
-- `THIRD_PARTY.md` and `licenses/`: credits for the word and emoji lists
+## Install
+
+You need a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). A free Apple Account works, though free installs expire after 7 days. See [how to install it](notes/install-on-iphone.md).
 
 ## Build and test
-
-Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 xcodegen generate
@@ -46,8 +47,21 @@ xcodegen generate
 (cd Checks && swift test)
 ```
 
-## How work gets done
+Set `DEVELOPMENT_TEAM` in your shell before `xcodegen generate` to sign with your own team.
 
-- **Sonnet subagents**: the default for delegated work that needs judgement, such as research, writing code and review.
-- **Local model**: bulk or repetitive work, and small coding chores that a command can verify. It runs in Ollama, with `qwen4:latest` as the main model and `qwen3-coder:30b` as the lighter, text-only fallback.
-- **Main Claude session**: planning, ambiguous decisions and checking what the others return.
+## Contents
+
+- `App/`: the app for themes and settings
+- `Keyboard/`: the main keyboard
+- `Emoji/`: the emoji keyboard
+- `Shared/`: code both keyboards use
+- `KeyboardCore/`: layouts, themes, speech rules, swipe typing and autocorrect, with tests
+- `Checks/`: runs the app and keyboard logic tests on a Mac
+- `notes/`: spec, research and install steps
+- `scripts/`: rebuild the word, word pair and emoji lists
+
+## Credits and licence
+
+The code is under the [MIT licence](LICENSE). The word lists, word pairs and emoji data come from other projects under their own licences, listed in [THIRD_PARTY.md](THIRD_PARTY.md) and `licenses/`.
+
+Ideas, bug reports and fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
