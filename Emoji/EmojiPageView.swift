@@ -2,10 +2,9 @@ import KeyboardCore
 import KeyboardUI
 import UIKit
 
-/// The emoji keyboard's page: favourites then categories in a scrolling grid, recent emoji in the column
-/// above delete, and a bottom row with the globe, the category bar, return and search. Delete, the globe
-/// and return keep the places they have on the letters page (`EmojiPageLayout`). The search button opens
-/// `EmojiSearchView` over everything.
+/// The emoji keyboard's page: favourites, then recent emoji, then the categories, in one scrolling grid
+/// across the whole width, and a bottom row with search, the globe, the category bar and delete
+/// (`EmojiPageLayout`). There is no return key. The search button opens `EmojiSearchView` over everything.
 @MainActor
 final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
     var onEmoji: ((EmojiItem, _ fromRecents: Bool) -> Void)?
@@ -13,19 +12,15 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     var onSpeak: ((String) -> Void)?
     var onDelete: (() -> Void)?
     var onRepeatDelete: ((RepeatTick) -> Void)?
-    var onReturn: (() -> Void)?
     /// Search opened or closed. The keyboard grows taller while it is open.
     var onSearchChanged: ((Bool) -> Void)?
 
     let globeButton = KeyButton(title: "🌐", spoken: "next keyboard")
     private let deleteButton = KeyButton(title: "⌫", spoken: "delete")
-    private let returnButton = KeyButton(title: "⏎", spoken: "return")
     private let searchButton = KeyButton(title: "🔍", spoken: "search emoji")
     private lazy var deleteRepeat = RepeatAction(usesWords: true, onTap: { [weak self] in self?.onDelete?() },
                                                  onRepeat: { [weak self] in self?.onRepeatDelete?($0) })
     private let categoryBar = CategoryBarView()
-    private let recentsColumn = UIScrollView()
-    private var recentButtons: [KeyButton] = []
     private let flow = UICollectionViewFlowLayout()
     private lazy var collection = UICollectionView(frame: .zero, collectionViewLayout: flow)
     private let overlay = ChoiceOverlayView()
@@ -44,11 +39,12 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
             setNeedsLayout()
         }
     }
-    var returnLabel = "⏎" { didSet { returnButton.title = returnLabel } }
-    var returnSpokenName = "return" { didSet { returnButton.accessibilityLabel = returnSpokenName } }
     var policy = TouchPolicy(TypingSettings()) { didSet { deleteRepeat.policy = policy } }
     var isSearching: Bool { !search.isHidden }
 
+    /// The favourites and categories. Search looks only in these, so recents never reorder its results.
+    private var baseSections: [EmojiSection] = []
+    /// What the grid shows: the favourites, then recents (when there are any), then the categories.
     private var sections: [EmojiSection] = []
     private var recents: [EmojiItem] = []
     private var theme = Theme.starters[0]
@@ -60,29 +56,22 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         collection.dataSource = self
         collection.delegate = self
         collection.backgroundColor = .clear
-        collection.contentInsetAdjustmentBehavior = .never
+        collection.removeSystemScrollChrome()
         collection.register(EmojiCell.self, forCellWithReuseIdentifier: EmojiCell.identifier)
-        collection.register(EmojiHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
-                            withReuseIdentifier: EmojiHeader.identifier)
         flow.minimumInteritemSpacing = 4
         flow.minimumLineSpacing = 4
         flow.sectionInset = UIEdgeInsets(top: 4, left: 6, bottom: 8, right: 6)
         collection.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
-        recentsColumn.contentInsetAdjustmentBehavior = .never
-        recentsColumn.showsVerticalScrollIndicator = false
-        recentsColumn.alwaysBounceHorizontal = false
-        recentsColumn.isDirectionalLockEnabled = true
-        [collection, recentsColumn, categoryBar, globeButton, returnButton, searchButton, deleteButton, overlay, search]
+        [collection, categoryBar, globeButton, searchButton, deleteButton, overlay, search]
             .forEach(addSubview)
         search.isHidden = true
         deleteRepeat.attach(to: deleteButton)
-        returnButton.addAction(UIAction { [weak self] _ in self?.onReturn?() }, for: .touchUpInside)
         searchButton.accessibilityHint = "Opens search with letter keys"
         searchButton.addAction(UIAction { [weak self] _ in self?.openSearch() }, for: .touchUpInside)
         overlay.onSelect = { [weak self] index in self?.choseVariant(index) }
         overlay.onDismiss = { [weak self] in self?.overlay.hide() }
         search.onEmoji = { [weak self] item in self?.onEmoji?(item, false) }
-        search.onDone = { [weak self] in self?.onReturn?(); self?.closeSearch() }
+        search.onDone = { [weak self] in self?.closeSearch() }
         search.onCancel = { [weak self] in self?.closeSearch() }
         search.onSpeak = { [weak self] text in self?.onSpeak?(text) }
     }
@@ -91,28 +80,49 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func configure(sections: [EmojiSection], theme: Theme, emojiSize: Double, searchSize: Double, typing: TypingSettings) {
-        self.sections = sections
+        baseSections = sections
         self.theme = theme
         self.emojiSize = max(CGFloat(emojiSize), 20)
         policy = TouchPolicy(typing)
         let style = theme.style(forKeyID: "backspace")
         deleteButton.apply(style, over: theme.keyboardBackground)
         globeButton.apply(theme.style(forKeyID: "nextKeyboard"), over: theme.keyboardBackground)
-        returnButton.apply(theme.style(forKeyID: "return"), over: theme.keyboardBackground)
         searchButton.apply(style, over: theme.keyboardBackground)
         overlay.hide()
         search.configure(sections: sections, theme: theme, emojiSize: searchSize, typing: typing)
-        rebuildCategoryBar()
-        rebuildRecents()
-        collection.reloadData()
-        setNeedsLayout()
+        reloadSections()
     }
 
-    /// Recent emoji, newest first. The column keeps its order while the person taps in it.
+    /// Recent emoji, newest first. The keyboard only calls this when it appears, so the grid never
+    /// rearranges under a finger that is tapping in it.
     func setRecents(_ items: [EmojiItem]) {
+        guard items != recents else { return }
         recents = items
-        rebuildRecents()
+        reloadSections()
+    }
+
+    static let recentsTitle = "Recent"
+
+    /// Builds the grid's sections and tells UIKit. Every section header is registered under its own
+    /// reuse identifier, so a header view is never recycled for another section and can't show or
+    /// speak a stale title.
+    private func reloadSections() {
+        var all = baseSections
+        if !recents.isEmpty {
+            let favourites = all.first?.title == EmojiRules.favouritesTitle ? 1 : 0
+            all.insert(EmojiSection(title: Self.recentsTitle, icon: "🕘", items: recents), at: favourites)
+        }
+        let titlesChanged = all.map(\.title) != sections.map(\.title)
+        sections = all
+        for index in sections.indices {
+            collection.register(EmojiHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
+                                withReuseIdentifier: EmojiHeader.identifier(for: index))
+        }
+        rebuildCategoryBar()
+        collection.reloadData()
         setNeedsLayout()
+        // VoiceOver keeps what it read about the old headings until told the screen changed.
+        if titlesChanged, !collection.isHidden { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
     }
 
     func cancelTimers() {
@@ -138,19 +148,6 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         categoryBar.setButtons(buttons)
     }
 
-    private func rebuildRecents() {
-        recentButtons.forEach { $0.removeFromSuperview() }
-        let style = theme.base
-        recentButtons = recents.map { item in
-            let button = KeyButton(title: item.text, spoken: item.name)
-            button.apply(style, over: theme.keyboardBackground)
-            button.accessibilityHint = "Recent emoji"
-            button.addAction(UIAction { [weak self] _ in self?.onEmoji?(item, true) }, for: .touchUpInside)
-            recentsColumn.addSubview(button)
-            return button
-        }
-    }
-
     private func jump(to section: Int) {
         guard sections.indices.contains(section) else { return }
         collection.layoutIfNeeded()
@@ -159,7 +156,9 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
             ofKind: UICollectionView.elementKindSectionHeader, at: path)?.frame.minY ?? 0
         let maxOffset = max(collection.contentSize.height - collection.bounds.height, 0)
         collection.setContentOffset(CGPoint(x: 0, y: min(top, maxOffset)), animated: false)
-        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+        // No accessibility notification: VoiceOver's focus is on the category button the person just
+        // pressed, and that is where it should stay. A notification here moved it, and the headings
+        // were then read from stale views.
     }
 
     // MARK: Search
@@ -194,21 +193,10 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         deleteButton.fontSize = max(min(layout.delete.height * 0.62, layout.delete.width * 0.85), 18)
         globeButton.frame = layout.globe
         globeButton.fontSize = max(min(layout.globe.height * 0.45, 28), 18)
-        returnButton.frame = layout.returnKey
-        returnButton.fontSize = max(min(layout.returnKey.height * 0.5, 28), 18)
         searchButton.frame = layout.search
         searchButton.fontSize = max(min(layout.search.height * 0.5, 30), 18)
         categoryBar.frame = layout.categories
 
-        recentsColumn.frame = layout.recents
-        let cell = EmojiPageLayout.recentsCellHeight(in: layout.recents)
-        var y: CGFloat = 0
-        for button in recentButtons {
-            button.frame = CGRect(x: 0, y: y, width: layout.recents.width, height: cell)
-            button.fontSize = min(emojiSize, cell * 0.7)
-            y += cell + EmojiPageLayout.gap
-        }
-        recentsColumn.contentSize = CGSize(width: layout.recents.width, height: max(y - EmojiPageLayout.gap, 0))
         flow.invalidateLayout()
     }
 
@@ -232,14 +220,18 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String,
                         at indexPath: IndexPath) -> UICollectionReusableView {
         let view = collectionView.dequeueReusableSupplementaryView(
-            ofKind: kind, withReuseIdentifier: EmojiHeader.identifier, for: indexPath)
+            ofKind: kind, withReuseIdentifier: EmojiHeader.identifier(for: indexPath.section), for: indexPath)
         if let header = view as? EmojiHeader {
-            header.label.text = sections[indexPath.section].title
-            header.label.textColor = UIColor(theme.base.text)
-            header.label.font = .systemFont(ofSize: 22, weight: .bold)
-            header.accessibilityLabel = sections[indexPath.section].title
+            header.configure(title: sections[indexPath.section].title, color: UIColor(theme.base.text))
         }
         return view
+    }
+
+    func collectionView(_ collectionView: UICollectionView, willDisplaySupplementaryView view: UICollectionReusableView,
+                        forElementKind elementKind: String, at indexPath: IndexPath) {
+        // Set again as the view appears, so what VoiceOver reads is always this section's title.
+        guard let header = view as? EmojiHeader, sections.indices.contains(indexPath.section) else { return }
+        header.configure(title: sections[indexPath.section].title, color: UIColor(theme.base.text))
     }
 
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout,
@@ -254,7 +246,7 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        onEmoji?(sections[indexPath.section].items[indexPath.item], false)
+        onEmoji?(sections[indexPath.section].items[indexPath.item], sections[indexPath.section].title == Self.recentsTitle)
     }
 
     // MARK: Skin tones

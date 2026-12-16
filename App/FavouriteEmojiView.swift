@@ -9,7 +9,7 @@ struct FavouriteEmojiView: View {
         let emoji = model.settings.favoriteEmoji.emoji
         List {
             Section {
-                Text("These 20 emoji come first on the emoji keyboard. They stay in this order. The keyboard never moves them. Recent emoji have their own column and never change this list.")
+                Text("These 15 emoji come first on the emoji keyboard. They stay in this order. The keyboard never moves them. Recent emoji have their own section after this one and never change this list.")
             }
             Section {
                 // Emoji can repeat nowhere, so the emoji itself identifies a row.
@@ -33,7 +33,7 @@ struct FavouriteEmojiView: View {
                         .deleteDisabled(true)
                 }
             } header: {
-                Text("Your 20 slots")
+                Text("Your 15 slots")
             } footer: {
                 Text("Tap Reorder to drag them into a new order. Swipe an emoji to remove it.")
             }

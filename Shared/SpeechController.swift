@@ -10,6 +10,9 @@ import UIKit
 @MainActor
 final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     static let linger: TimeInterval = 1
+    /// With direct touch the person types by listening, so the session stays ready longer and the
+    /// next word never waits for it to be switched on again.
+    static let directTouchLinger: TimeInterval = 8
 
     var settings = SpeechSettings()
     /// True while the key surface uses VoiceOver direct touch.
@@ -52,6 +55,22 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
+    /// Readies the voice and the audio session before the first key, so the first word isn't slow.
+    /// Only for VoiceOver direct touch, where the person depends on hearing every word at once.
+    func prewarm() {
+        guard directTouch, UIAccessibility.isVoiceOverRunning else { return }
+        activateSession()
+        let synthesizer = self.synthesizer ?? makeSynthesizer()
+        self.synthesizer = synthesizer
+        let item = AVSpeechUtterance(string: " ")
+        item.volume = 0
+        if let identifier = settings.voiceIdentifier, let voice = AVSpeechSynthesisVoice(identifier: identifier) {
+            item.voice = voice
+        }
+        synthesizer.speak(item)
+        scheduleDeactivate()
+    }
+
     func stopSpeaking() {
         synthesizer?.stopSpeaking(at: .immediate)
         remaining = 0
@@ -91,7 +110,7 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func scheduleDeactivate() {
-        lingerTimer.once(after: Self.linger) { [weak self] in
+        lingerTimer.once(after: directTouch ? Self.directTouchLinger : Self.linger) { [weak self] in
             guard let self, remaining == 0 else { return }
             deactivateSession()
         }

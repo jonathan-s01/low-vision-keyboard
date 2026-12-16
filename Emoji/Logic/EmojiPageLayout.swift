@@ -2,19 +2,19 @@ import CoreGraphics
 import Foundation
 import KeyboardCore
 
-/// Frames of the emoji keyboard's normal page. Delete, the globe and return keep the places they have
-/// on the letters page (`PageKeyFrames`), so the finger finds them where it expects them.
+/// Frames of the emoji keyboard's normal page. This keyboard has no return key and no space bar, so its
+/// bottom row is its own, built from the letters page's bottom row frames (`PageKeyFrames`) so the keys
+/// have the same size and height as the main keyboard's.
 ///
-/// - The favourites and categories scroll in the room left of delete, above the bottom row.
-/// - Recent emoji fill the empty column above delete.
-/// - The bottom row is: globe (only when iOS asks for one), the categories scrolling in the middle,
-///   Return where the letters page has More, and Search under delete where it has Return.
+/// - Bottom row, left to right: Search (where 123 is on the letters page), the globe (only when iOS asks
+///   for one, where it is on the letters page), the categories scrolling in the middle, and Delete in the
+///   bottom right corner (where return is on the letters page).
+/// - The favourites, recent emoji and categories scroll in one grid across the whole width above the
+///   bottom row. Nothing else takes room beside it.
 struct EmojiPageLayout: Equatable {
     var grid: CGRect = .zero
-    var recents: CGRect = .zero
     var globe: CGRect = .zero
     var categories: CGRect = .zero
-    var returnKey: CGRect = .zero
     var search: CGRect = .zero
     var delete: CGRect = .zero
 
@@ -28,28 +28,16 @@ struct EmojiPageLayout: Equatable {
         }
         let gap = Self.gap
         let rowTop = min(frames.bottomRow.minY, page.height)
-        let width = PageDeleteKey.widthBesideDelete(frames.delete, pageWidth: page.width, gap: gap)
-        layout.grid = CGRect(x: 0, y: 0, width: width, height: max(rowTop, 0))
-        layout.recents = CGRect(x: frames.delete.minX, y: 0, width: frames.delete.width,
-                                height: max(frames.delete.minY - gap, 0))
-        layout.delete = frames.delete
-        layout.globe = frames.back
-        layout.returnKey = frames.tools
-        layout.search = frames.returnKey
-        let start = showsGlobe ? frames.back.maxX + gap : frames.back.minX
-        let end = frames.tools.minX - gap
+        layout.grid = CGRect(x: 0, y: 0, width: page.width, height: max(rowTop, 0))
+        layout.search = frames.back
+        layout.delete = frames.returnKey
+        // The globe keeps the place it has on the letters page, right after the first key.
+        layout.globe = frames.nextKeyboard ?? CGRect(x: frames.back.maxX + frames.spacing, y: frames.back.minY,
+                                                    width: frames.back.width, height: frames.back.height)
+        let start = (showsGlobe ? layout.globe.maxX : frames.back.maxX) + gap
+        let end = frames.returnKey.minX - gap
         layout.categories = CGRect(x: start, y: frames.back.minY, width: max(end - start, 0), height: frames.back.height)
         return layout
-    }
-
-    /// The height of one recent emoji: as wide as the column, but no taller than a comfortable key.
-    static func recentsCellHeight(in column: CGRect) -> CGFloat { min(column.width, 56) }
-
-    /// Cells in the recents column: as many as fit.
-    static func recentsCapacity(in column: CGRect) -> Int {
-        let cell = recentsCellHeight(in: column)
-        guard cell > 0 else { return 0 }
-        return max(Int((column.height + gap) / (cell + gap)), 0)
     }
 
     /// The button size in the category bar: square as tall as the bottom row, never under 44 wide.

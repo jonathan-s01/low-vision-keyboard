@@ -28,7 +28,7 @@ final class SavedTextPageView: UIView {
         emptyLabel.text = "No saved text yet. Add some in the Accessible Keyboard app."
         emptyLabel.numberOfLines = 0
         emptyLabel.textAlignment = .center
-        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.removeSystemScrollChrome()
         scroll.alwaysBounceHorizontal = false
         scroll.isDirectionalLockEnabled = true
         scroll.addSubview(emptyLabel)

@@ -55,6 +55,9 @@ public final class KeyGridView: UIView {
     public var selectedKeyIDs: Set<String> = [] { didSet { refresh(oldValue != selectedKeyIDs) } }
     /// What VoiceOver calls the return key, such as "Send". The key itself always draws ⏎.
     public var returnLabel: String? { didSet { refresh(oldValue != returnLabel) } }
+    /// The short word the return key shows, such as "Done" or "Go", when the field wants an action.
+    /// Nil keeps the plain return symbol and the ordinary return style.
+    public var returnTitle: String? { didSet { refresh(oldValue != returnTitle) } }
 
     /// Replaces the layout-based geometry, for grids whose frames come from somewhere else.
     public var geometryOverride: ((CGSize) -> KeyboardGeometry)? { didSet { refresh(true) } }
@@ -99,6 +102,7 @@ public final class KeyGridView: UIView {
         case .character(let text) where text.count == 1 && text.first?.isLetter == true:
             return labelCase == .alwaysCapitals || shiftState != .off ? text.uppercased() : text
         case .shift: return shiftState == .locked ? "⇪" : "⇧"
+        case .returnKey: return returnTitle ?? key.label
         default: return key.label
         }
     }
@@ -121,6 +125,12 @@ public final class KeyGridView: UIView {
     }
 
     private func drawKey(_ placed: PlacedKey) {
+        var placed = placed
+        if placed.key.action == .returnKey, returnTitle != nil {
+            var key = placed.key
+            key.wantsAction = true
+            placed = PlacedKey(key: key, position: placed.position, frame: placed.frame)
+        }
         var style = theme.style(for: placed.key, at: placed.position)
         let shiftIsActive = placed.key.action == .shift && shiftState != .off
         if pressedKeyIDs.contains(placed.key.id) || shiftIsActive {

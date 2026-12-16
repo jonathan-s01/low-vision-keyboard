@@ -8,10 +8,10 @@ import Testing
     favorites.move(from: 0, to: 2)
     #expect(favorites.emoji == ["2", "3", "1"])
     favorites.remove(at: 9)
-    for number in 4...20 { favorites.add("\(number)") }
+    for number in 4...30 { favorites.add("\(number)") }
     #expect(favorites.emoji.count == FavoriteEmoji.capacity)
     #expect(FavoriteEmoji().emoji.count == 10)
-    #expect(FavoriteEmoji.capacity == 20)
+    #expect(FavoriteEmoji.capacity == 15)
 }
 
 @Test func favouritesSavedWithTheOldLimitOfTenStillLoadAndCanGrow() throws {
@@ -27,7 +27,7 @@ import Testing
     #expect(loaded.typing.emojiSearchSize < loaded.typing.emojiSize)
     var grown = loaded.favoriteEmoji
     for number in 10..<30 { grown.add("e\(number)") }
-    #expect(grown.emoji.count == 20)
+    #expect(grown.emoji.count == 15)
 }
 
 @Test func recentEmojiGoNewestFirstWithoutRepeatsAndStayWithinTheLimit() {
@@ -219,4 +219,12 @@ import Testing
     let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: json))
     #expect(loaded.themes[0].keySpacing == 7)
     #expect(loaded.themes[1].keySpacing == 9)
+}
+
+@Test func favouritesSavedWithTheOldLimitOfTwentyKeepTheFirstFifteen() throws {
+    var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(KeyboardSettings())) as! [String: Any]
+    let twenty = (1...20).map { "e\($0)" }
+    old["favoriteEmoji"] = twenty
+    let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: old))
+    #expect(loaded.favoriteEmoji.emoji == Array(twenty.prefix(15)))
 }

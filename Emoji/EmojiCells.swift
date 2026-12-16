@@ -44,20 +44,40 @@ final class EmojiCell: UICollectionViewCell {
     }
 }
 
+/// A section heading. Each section has its own reuse identifier (`identifier(for:)`), so the view is never
+/// recycled for a different section. Its accessibility label always comes from the title it shows, so
+/// VoiceOver can't read a stale one when it jumps by heading. It is the only heading: the category bar's
+/// buttons are keys, not headings.
 @MainActor
 final class EmojiHeader: UICollectionReusableView {
-    static let identifier = "header"
-    let label = UILabel()
+    static func identifier(for section: Int) -> String { "header.\(section)" }
+    private let label = UILabel()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         addSubview(label)
+        label.font = .systemFont(ofSize: 22, weight: .bold)
         isAccessibilityElement = true
         accessibilityTraits = .header
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(title: String, color: UIColor) {
+        label.text = title
+        label.textColor = color
+    }
+
+    override var accessibilityLabel: String? {
+        get { label.text }
+        set {}
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        label.text = nil
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -75,7 +95,7 @@ final class CategoryBarView: UIScrollView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentInsetAdjustmentBehavior = .never
+        removeSystemScrollChrome()
         showsHorizontalScrollIndicator = false
         showsVerticalScrollIndicator = false
         alwaysBounceVertical = false

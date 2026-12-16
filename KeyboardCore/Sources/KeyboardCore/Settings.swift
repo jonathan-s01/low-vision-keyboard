@@ -15,10 +15,10 @@ public struct SavedText: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// Up to twenty emoji, in two rows of ten, in an order that only the person changes. Files saved
-/// when the limit was ten still load unchanged.
+/// Up to fifteen emoji, in an order that only the person changes. Files saved when the limit was ten
+/// still load unchanged. A file saved when the limit was twenty keeps its first fifteen.
 public struct FavoriteEmoji: Codable, Hashable, Sendable {
-    public static let capacity = 20
+    public static let capacity = 15
     public private(set) var emoji: [String]
 
     public init(_ emoji: [String] = ["😀", "😂", "❤️", "👍", "🙏", "😊", "🎉", "😢", "🤔", "👋"]) {

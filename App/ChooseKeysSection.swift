@@ -39,6 +39,7 @@ struct ChooseKeysSection: View {
                 Button("Numbers") { session.choose(.category(.number)) }
                 Button("Punctuation") { session.choose(.category(.punctuation)) }
                 Button("Action keys") { session.choose(.category(.action)) }
+                Button("Return key as Go, Search, Send and so on") { session.choose(.actionReturn) }
                 Button("Space bar") { session.choose(.category(.space)) }
                 Button("The keys I tapped") { session.chooseTapped() }
                     .disabled(session.tapped.isEmpty)

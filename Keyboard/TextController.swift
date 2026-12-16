@@ -417,7 +417,13 @@ final class TextController {
         if let spokenFix {
             spoken = spoken.map { $0.text == spokenFix.typed ? Utterance(spokenFix.corrected, pitch: $0.pitch) : $0 }
         }
+        // Speech starts first, from our own buffer. The edits to the text field below are calls into
+        // iOS and can take a moment, and the person is waiting to hear the word.
         onSpeak?(spoken)
+        if let spokenFix {
+            for _ in spokenFix.typed { proxy.deleteBackward() }
+            proxy.insertText(spokenFix.corrected)
+        }
         proxy.insertText(text)
         append(text)
         clearTransient()
@@ -454,7 +460,8 @@ final class TextController {
                                             isSecure: proxy.isSecureTextEntry ?? false)
     }
 
-    /// Replaces the word before the cursor when it is a tapped word that needs it.
+    /// Works out the replacement for the word before the cursor when it is a tapped word that needs it,
+    /// and updates our own record. The caller must pass the result to `insert`, which edits the field.
     private func autocorrectWord(trigger: String) -> (typed: String, corrected: String)? {
         guard settings.typing.autocorrect, AutocorrectRules.isTrigger(trigger),
               swipe == nil, !wordIsSwiped, fieldAllowsAutocorrect else { return nil }
@@ -471,8 +478,7 @@ final class TextController {
             for: typed, restored: restored, lexicon: lexicon, isName: wordIsName,
             find: { corrector?.correction(for: $0, neighbors: neighbors) }) else { return nil }
         tracker.noteEdit(at: now())
-        for _ in typed { proxy.deleteBackward() }
-        proxy.insertText(corrected)
+        // The text field itself is changed by `insert`, after the word has been said.
         _ = planner.deletedWord(typed)
         _ = planner.insertedWord(corrected)
         removeFromTail(typed.count)

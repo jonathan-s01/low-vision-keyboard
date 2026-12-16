@@ -34,6 +34,14 @@ public struct Key: Codable, Hashable, Sendable, Identifiable {
     public let category: KeyCategory
     /// Relative width. A letter key is 1.
     public let width: Double
+    /// A state, not part of the layout: true for the return key while the text field wants an action
+    /// (Go, Search, Send, Done and so on). The keyboard sets it when it draws, and the style rule
+    /// `KeySelector.actionReturn` matches it.
+    public var wantsAction = false
+
+    private enum CodingKeys: String, CodingKey {
+        case id, label, spokenName, action, category, width
+    }
 
     public init(id: String, label: String, spokenName: String, action: KeyAction,
                 category: KeyCategory, width: Double = 1) {

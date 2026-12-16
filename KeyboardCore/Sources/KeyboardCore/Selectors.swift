@@ -23,6 +23,8 @@ extension KeySelector {
             return key.category == category
         case .keys(let ids):
             return ids.contains(key.id)
+        case .actionReturn:
+            return key.wantsAction
         }
     }
 
@@ -30,7 +32,8 @@ extension KeySelector {
     public func keyIDs(in layout: KeyboardLayout) -> [String] {
         var ids: [String] = []
         for (row, keys) in layout.rows.enumerated() {
-            for (column, key) in keys.enumerated() where matches(key, at: KeyPosition(row: row, column: column)) {
+            for (column, key) in keys.enumerated() where matches(key, at: KeyPosition(row: row, column: column))
+                || (self == .actionReturn && key.id == "return") {
                 ids.append(key.id)
             }
         }
@@ -61,6 +64,8 @@ extension KeySelector {
             case .action: return "Action keys"
             case .space: return "Space bar"
             }
+        case .actionReturn:
+            return "Return key for Go, Search, Send and so on"
         case .keys(let ids):
             let count = ids.count
             return count == 1 ? "1 chosen key" : "\(count) chosen keys"

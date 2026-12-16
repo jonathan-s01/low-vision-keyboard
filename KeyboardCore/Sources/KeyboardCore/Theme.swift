@@ -106,6 +106,9 @@ public enum KeySelector: Codable, Hashable, Sendable {
     case checkerboard(odd: Bool)
     case category(KeyCategory)
     case keys(Set<String>)
+    /// The return key while the text field wants an action, such as Go, Search or Send. A style set
+    /// for it only shows then, and nothing changes until a rule uses it.
+    case actionReturn
 }
 
 public struct StyleRule: Codable, Hashable, Sendable, Identifiable {

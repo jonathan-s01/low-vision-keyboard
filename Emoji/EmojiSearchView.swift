@@ -51,7 +51,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
         results.dataSource = self
         results.delegate = self
         results.backgroundColor = .clear
-        results.contentInsetAdjustmentBehavior = .never
+        results.removeSystemScrollChrome()
         results.register(EmojiCell.self, forCellWithReuseIdentifier: EmojiCell.identifier)
         flow.minimumInteritemSpacing = 4
         flow.minimumLineSpacing = 4

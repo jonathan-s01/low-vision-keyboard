@@ -20,6 +20,12 @@ private final class FillView: UIView {
         onLayout?()
     }
 
+    /// Only the views inside take touches. The strip sits underneath and must stay reachable.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+
     /// The room the letters page has.
     var lettersSize: CGSize { CGSize(width: bounds.width, height: max(bounds.height - topInset, 0)) }
 }
@@ -56,7 +62,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        [content, strip].forEach {
+        // The strip goes first, so it is underneath. The pages that cover the keyboard (More, saved text)
+        // are in `content`, above it, and nothing can be drawn over them except the key bubble.
+        [strip, content].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
@@ -107,6 +115,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         super.viewDidAppear(animated)
         updateHeight()
         releaseEdgeTouches()
+        speech.prewarm()
         if settings.typing.allowsSwipe || settings.typing.autocorrect { words.warmUp() }
     }
 
@@ -322,6 +331,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         toolsPage.showsNextKeyboard = needsInputModeSwitchKey
         toolsPage.canPaste = hasFullAccess
         keyGrid.returnLabel = ReturnKeyLabel.spokenName(for: textDocumentProxy.returnKeyType)
+        keyGrid.returnTitle = ReturnKeyLabel.title(for: textDocumentProxy.returnKeyType)
         switch text.shift.mode {
         case .off: keyGrid.shiftState = .off
         case .on: keyGrid.shiftState = .on

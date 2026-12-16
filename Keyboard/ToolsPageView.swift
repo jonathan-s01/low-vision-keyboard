@@ -56,7 +56,7 @@ final class ToolsPageView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.removeSystemScrollChrome()
         scroll.showsVerticalScrollIndicator = false
         scroll.alwaysBounceHorizontal = false
         scroll.isDirectionalLockEnabled = true
@@ -196,6 +196,8 @@ final class ToolsPageView: UIView {
         bar.frame = bounds
         let layout = ToolsPageLayout.make(page: bounds.size, frames: keyFrames, showsNextKeyboard: showsNextKeyboard)
         scroll.frame = layout.visible
+        // Nothing may scroll the keys out of place while the page isn't meant to scroll.
+        if !scroll.isScrollEnabled || scroll.contentOffset.y < 0 { scroll.contentOffset = .zero }
         let gap = ToolsPageLayout.gap
 
         if showsThemes {

@@ -3,7 +3,8 @@ import KeyboardUI
 import UIKit
 
 /// The second keyboard, for emoji only. It shares settings, themes and speech with the main keyboard
-/// through the app group, and keeps delete, the globe and return where the letters page has them.
+/// through the app group. It has no return key: search, the globe, the categories and delete share the
+/// bottom row.
 final class EmojiKeyboardViewController: UIInputViewController {
     private var settings = KeyboardSettings()
     private var theme = Theme.starters[0]
@@ -92,7 +93,7 @@ final class EmojiKeyboardViewController: UIInputViewController {
     // MARK: Setup
 
     private func wire() {
-        page.onEmoji = { [weak self] item, fromRecents in self?.insert(item, fromRecents: fromRecents) }
+        page.onEmoji = { [weak self] item, fromRecents in self?.insert(item) }
         page.onSpeak = { [weak self] word in
             guard self?.settings.speech.speaksCharacters == true else { return }
             self?.speech.speak([Utterance(word)])
@@ -102,10 +103,6 @@ final class EmojiKeyboardViewController: UIInputViewController {
             self?.delete(step: .character)
         }
         page.onRepeatDelete = { [weak self] tick in self?.delete(step: tick.step) }
-        page.onReturn = { [weak self] in
-            self?.feedback.play(.returnKey)
-            self?.textDocumentProxy.insertText("\n")
-        }
         page.onSearchChanged = { [weak self] open in
             self?.searchExtra = open ? self?.searchExtraHeight() ?? 0 : 0
             self?.updateHeight()
@@ -129,8 +126,6 @@ final class EmojiKeyboardViewController: UIInputViewController {
         feedback.vibrates = loaded.typing.haptics
         feedback.hasFullAccess = hasFullAccess
         page.showsGlobe = needsInputModeSwitchKey
-        page.returnLabel = "⏎"
-        page.returnSpokenName = ReturnKeyLabel.spokenName(for: textDocumentProxy.returnKeyType)
         reloadPage()
         updateHeight()
     }
@@ -204,14 +199,14 @@ final class EmojiKeyboardViewController: UIInputViewController {
 
     // MARK: Typing
 
-    private func insert(_ item: EmojiItem, fromRecents: Bool) {
+    private func insert(_ item: EmojiItem) {
         feedback.play(.letter)
         speech.speak(planner.insertedItem(item.text, name: item.name))
         textDocumentProxy.insertText(item.text)
         recents.use(item.text)
         saveRecents()
-        // The column keeps its order while the person taps in it, and updates the next time.
-        if !fromRecents { showRecents() }
+        // The recent section keeps its order while the person taps, and updates the next time the
+        // keyboard appears, so the grid never moves under a finger.
     }
 
     private func delete(step: DeleteStep) {

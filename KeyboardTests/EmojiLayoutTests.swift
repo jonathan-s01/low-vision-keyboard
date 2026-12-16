@@ -16,46 +16,39 @@ final class EmojiLayoutTests: XCTestCase {
                            numberRowGap: item.number ? 10 : 0, pageHeight: item.page.height)!
     }
 
-    func testEmojiPageKeepsDeleteReturnAndGlobeInPlaceAndFillsTheRest() {
+    func testEmojiPageHasSearchAtBottomLeftDeleteAtBottomRightAndNoReturn() {
         for item in cases {
             let keys = frames(item)
             for globe in [false, true] {
                 let layout = EmojiPageLayout.make(page: item.page, frames: keys, showsGlobe: globe)
-                XCTAssertEqual(layout.delete, keys.delete)
-                XCTAssertEqual(layout.globe, keys.back)
-                XCTAssertEqual(layout.search, keys.returnKey, "search is under delete, where return is")
-                XCTAssertEqual(layout.returnKey, keys.tools)
+                XCTAssertEqual(layout.search, keys.back, "search is bottom left, where 123 is")
+                XCTAssertEqual(layout.delete, keys.returnKey, "delete is bottom right, where return is")
+                XCTAssertGreaterThan(layout.delete.maxX, item.page.width - 20)
+                XCTAssertLessThan(layout.search.minX, 20)
                 let room = CGRect(origin: .zero, size: item.page)
-                for rect in [layout.grid, layout.recents, layout.categories, layout.search, layout.returnKey] {
+                for rect in [layout.grid, layout.categories, layout.search, layout.delete] {
                     XCTAssertTrue(room.insetBy(dx: -0.5, dy: -0.5).contains(rect), "\(rect) outside \(item.page)")
                 }
-                // The grid and recents never cover delete or the bottom row.
-                XCTAssertFalse(layout.grid.intersects(keys.delete))
-                XCTAssertFalse(layout.recents.intersects(keys.delete))
+                // The grid takes the whole width above the bottom row.
+                XCTAssertEqual(layout.grid.width, item.page.width)
                 XCTAssertLessThanOrEqual(layout.grid.maxY, keys.bottomRow.minY + 0.001)
-                XCTAssertLessThanOrEqual(layout.recents.maxY, keys.delete.minY)
-                XCTAssertFalse(layout.grid.intersects(layout.recents))
-                // The categories sit between the globe (when shown) and return, level with the bottom row.
+                XCTAssertFalse(layout.grid.intersects(layout.delete))
+                XCTAssertFalse(layout.grid.intersects(layout.search))
+                // The categories sit between search (and the globe) and delete, level with the bottom row.
                 XCTAssertGreaterThan(layout.categories.width, 80, "\(item.page)")
-                XCTAssertLessThanOrEqual(layout.categories.maxX, keys.tools.minX)
-                if globe { XCTAssertGreaterThan(layout.categories.minX, keys.back.maxX) }
-                else { XCTAssertEqual(layout.categories.minX, keys.back.minX) }
+                XCTAssertLessThanOrEqual(layout.categories.maxX, layout.delete.minX)
+                XCTAssertGreaterThan(layout.categories.minX, layout.search.maxX)
+                if globe {
+                    XCTAssertGreaterThan(layout.categories.minX, layout.globe.maxX)
+                    XCTAssertFalse(layout.globe.intersects(layout.search))
+                    XCTAssertFalse(layout.globe.intersects(layout.categories))
+                }
                 XCTAssertEqual(layout.categories.minY, keys.back.minY)
                 XCTAssertEqual(layout.categories.height, keys.back.height)
+                XCTAssertFalse(layout.search.intersects(layout.delete))
             }
         }
         XCTAssertEqual(EmojiPageLayout.make(page: .zero, frames: nil, showsGlobe: true).grid, .zero)
-    }
-
-    func testRecentsColumnHoldsWholeSquareCells() {
-        for item in cases {
-            let layout = EmojiPageLayout.make(page: item.page, frames: frames(item), showsGlobe: false)
-            let count = EmojiPageLayout.recentsCapacity(in: layout.recents)
-            XCTAssertGreaterThanOrEqual(count, 1, "\(item.page)")
-            let used = CGFloat(count) * EmojiPageLayout.recentsCellHeight(in: layout.recents) + CGFloat(max(count - 1, 0)) * EmojiPageLayout.gap
-            XCTAssertLessThanOrEqual(used, layout.recents.height + 0.001)
-        }
-        XCTAssertEqual(EmojiPageLayout.recentsCapacity(in: .zero), 0)
     }
 
     func testGridAlwaysHasAColumn() {

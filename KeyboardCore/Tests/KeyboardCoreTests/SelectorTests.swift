@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import KeyboardCore
 
@@ -51,5 +52,49 @@ struct SelectorTests {
         let style = theme.style(for: q, at: KeyPosition(row: 0, column: 0))
         #expect(style.background == .black)
         #expect(style.fontWeight == .black)
+    }
+}
+
+struct ActionReturnTests {
+    private func returnKey(wantsAction: Bool) -> Key {
+        var key = KeyboardLayout.letters.rows.last!.last { $0.id == "return" }!
+        key.wantsAction = wantsAction
+        return key
+    }
+
+    @Test func actionReturnMatchesOnlyWhileTheFieldWantsAnAction() {
+        let position = KeyboardLayout.letters.position(of: "return")!
+        #expect(!KeySelector.actionReturn.matches(returnKey(wantsAction: false), at: position))
+        #expect(KeySelector.actionReturn.matches(returnKey(wantsAction: true), at: position))
+        #expect(KeySelector.keys(["return"]).matches(returnKey(wantsAction: true), at: position))
+        #expect(KeySelector.category(.action).matches(returnKey(wantsAction: true), at: position))
+        #expect(KeySelector.actionReturn.keyIDs(in: .letters) == ["return"])
+    }
+
+    @Test func withoutARuleTheActionReturnLooksLikeTheOrdinaryOne() {
+        let theme = Theme.starters[0]
+        let position = KeyboardLayout.letters.position(of: "return")!
+        #expect(theme.style(for: returnKey(wantsAction: true), at: position)
+                == theme.style(for: returnKey(wantsAction: false), at: position))
+    }
+
+    @Test func aRuleForTheActionReturnChangesOnlyThatState() {
+        var theme = Theme.starters[0]
+        let blue = RGBAColor(red: 0, green: 0.4, blue: 1, alpha: 1)
+        theme.rules.append(StyleRule(selector: .actionReturn, style: KeyStyle(background: blue)))
+        let position = KeyboardLayout.letters.position(of: "return")!
+        #expect(theme.style(for: returnKey(wantsAction: true), at: position).background == blue)
+        #expect(theme.style(for: returnKey(wantsAction: false), at: position).background != blue)
+    }
+
+    @Test func themesWithTheNewSelectorSurviveSavingAndOldOnesStillLoad() throws {
+        var theme = Theme.starters[0]
+        theme.rules.append(StyleRule(selector: .actionReturn, style: KeyStyle(fontScale: 1.2)))
+        let loaded = try JSONDecoder().decode(Theme.self, from: JSONEncoder().encode(theme))
+        #expect(loaded == theme)
+        #expect(!KeySelector.actionReturn.title.isEmpty)
+        // A key that was saved without the state decodes as before.
+        let key = try JSONDecoder().decode(Key.self, from: JSONEncoder().encode(returnKey(wantsAction: true)))
+        #expect(key.wantsAction == false)
     }
 }
