@@ -22,15 +22,10 @@ struct SavedTextView: View {
                 if items.isEmpty {
                     Text("Nothing saved yet.")
                 }
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                ForEach(items) { item in
                     NavigationLink(value: Destination.savedTextItem(item.id)) {
                         SavedTextRow(item: item)
                     }
-                    .moveActions(canMoveUp: index > 0, canMoveDown: index < items.count - 1,
-                                 removeTitle: "Delete",
-                                 onUp: { model.moveSavedText(item.id, by: -1) },
-                                 onDown: { model.moveSavedText(item.id, by: 1) },
-                                 onRemove: { model.deleteSavedText(item.id) })
                 }
                 .onMove { model.moveSavedText(from: $0, to: $1) }
                 .onDelete { offsets in
@@ -46,7 +41,7 @@ struct SavedTextView: View {
             }
         }
         .navigationTitle("Saved text")
-        .toolbar { if !items.isEmpty { EditButton() } }
+        .toolbar { if items.count > 1 { ReorderToggle() } }
     }
 }
 
@@ -85,8 +80,6 @@ struct SavedTextEditView: View {
     }
 
     private func form(_ item: SavedText) -> some View {
-        let items = model.settings.savedText
-        let index = items.firstIndex { $0.id == itemID } ?? 0
         let emojiProblem = EmojiCheck.problem(with: emojiText)
         return Form {
             Section { PasswordWarning() }
@@ -121,13 +114,11 @@ struct SavedTextEditView: View {
                 Text("Tap the box, then use the globe key to switch to the emoji keyboard. Leave it empty for no emoji.")
             }
             Section {
-                ReorderButtons(canMoveUp: index > 0, canMoveDown: index < items.count - 1,
-                               removeTitle: "Delete",
-                               onUp: { model.moveSavedText(itemID, by: -1) },
-                               onDown: { model.moveSavedText(itemID, by: 1) },
-                               onRemove: { confirmingDelete = true })
-            } header: {
-                Text("Order and delete")
+                Button(role: .destructive) { confirmingDelete = true } label: {
+                    Label("Delete", systemImage: "trash").frame(minHeight: 44)
+                }
+            } footer: {
+                Text("To change the order, go back to the Saved text list and tap Reorder.")
             }
         }
         .navigationTitle(item.name.isEmpty ? "New saved text" : item.name)

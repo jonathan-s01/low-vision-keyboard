@@ -348,6 +348,101 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(PageDeleteKey.widthBesideDelete(nil, pageWidth: 400), 400)
     }
 
+    func testPageKeyFramesComeFromTheLettersPageForEveryPage() {
+        let size = CGSize(width: 430, height: 300)
+        for (letters, number, gap, spacing) in [(KeyboardLayout.letters, false, 0.0, 4.0), (.letters, true, 10, 4),
+                                                (.wideLetters, false, 0, 4), (.wideLetters, true, 10, 8)] {
+            let frames = PageKeyFrames.make(letters: letters, size: size, spacing: spacing, showsNumberRow: number,
+                                            numberRowGap: gap)!
+            let lettersGeometry = KeyboardGeometry(layout: letters, size: size, spacing: spacing,
+                                                   showsNumberRow: number, numberRowGap: gap)
+            func frame(_ geometry: KeyboardGeometry, _ id: String) -> CGRect { geometry.keys.first { $0.key.id == id }!.frame }
+            XCTAssertEqual(frames.delete, frame(lettersGeometry, "backspace"))
+            XCTAssertEqual(frames.back, frame(lettersGeometry, "page.numbers"))
+            XCTAssertEqual(frames.nextKeyboard, frame(lettersGeometry, "nextKeyboard"))
+            XCTAssertEqual(frames.bottomRow.maxY, size.height)
+            XCTAssertEqual(frames.bottomRow.minY, frame(lettersGeometry, "space").minY, accuracy: 0.001)
+            // The numbers and symbols pages put ABC and delete in the very same places.
+            for page in [KeyboardLayout.numbers, .symbols] {
+                let geometry = KeyboardGeometry.page(page, letters: letters, size: size, spacing: spacing,
+                                                     showsNumberRow: number, numberRowGap: gap)
+                XCTAssertEqual(frame(geometry, "backspace"), frames.delete)
+                XCTAssertEqual(frame(geometry, "page.letters"), frames.back)
+            }
+            // The page content stops above the bottom row and left of delete.
+            XCTAssertLessThan(frames.bottomRow.minY, frames.bottomRow.maxY)
+            XCTAssertLessThan(frames.delete.maxY, frames.bottomRow.minY + 0.001)
+        }
+        XCTAssertNil(PageKeyFrames.make(letters: .letters, size: .zero, spacing: 4, showsNumberRow: false, numberRowGap: 0))
+    }
+
+    func testArrowPadFitsInsideTheVisibleRoomAtEverySize() {
+        let widths: [CGFloat] = [240, 280, 330, 394, 600, 900, 1100]
+        let heights: [CGFloat] = [60, 87, 120, 160, 239, 300, 420]
+        for width in widths {
+            for height in heights {
+                guard let pad = ArrowPadLayout.make(in: CGSize(width: width, height: height)) else {
+                    XCTFail("no pad at \(width) x \(height)")
+                    continue
+                }
+                let room = CGRect(x: 0, y: 0, width: width, height: height)
+                for frame in pad.frames {
+                    XCTAssertTrue(room.contains(frame), "\(frame) outside \(room)")
+                    XCTAssertGreaterThan(frame.width, 10)
+                    XCTAssertGreaterThan(frame.height, 10)
+                }
+                // Up and down are whole keys of the same size, stacked between left and right.
+                XCTAssertEqual(pad.up.width, pad.down.width)
+                XCTAssertEqual(pad.up.height, pad.down.height)
+                XCTAssertEqual(pad.left.height, pad.up.height * 2 + 8, accuracy: 0.001)
+                XCTAssertLessThan(pad.left.maxX, pad.up.minX)
+                XCTAssertLessThan(pad.up.maxX, pad.right.minX)
+                XCTAssertLessThan(pad.up.maxY, pad.down.minY)
+                // Centred.
+                XCTAssertEqual(pad.bounds.midX, width / 2, accuracy: 0.001)
+                XCTAssertLessThanOrEqual(pad.up.height, ArrowPadLayout.maxCellHeight)
+            }
+        }
+        XCTAssertNil(ArrowPadLayout.make(in: .zero))
+    }
+
+    func testArrowPadIsSmallerThanTheOldOneButTheSymbolsStayLarge() {
+        // An iPhone 15 Pro Max page: about 330 wide and 240 tall above the bottom row.
+        let pad = ArrowPadLayout.make(in: CGSize(width: 330, height: 240))!
+        XCTAssertLessThan(pad.bounds.height, 240 * 0.72)
+        let symbol = ArrowPadLayout.symbolSize(in: pad.up, labelScale: 1)
+        XCTAssertGreaterThan(symbol, 28)
+        // Whatever the theme's label size, the symbol stays inside its key.
+        for scale in [0.2, 1, 1.5, 3] {
+            for frame in pad.frames {
+                XCTAssertLessThanOrEqual(ArrowPadLayout.symbolSize(in: frame, labelScale: scale),
+                                         min(frame.width, frame.height) * 0.75 + 0.001)
+            }
+        }
+        // On an iPad the pad uses the room it has, without growing past its largest key.
+        let iPad = ArrowPadLayout.make(in: CGSize(width: 900, height: 400))!
+        XCTAssertEqual(iPad.up.height, ArrowPadLayout.maxCellHeight)
+        XCTAssertLessThan(iPad.bounds.width, 900)
+    }
+
+    func testHoldingTheNumbersKeyOpensSavedTextAfterItsOwnDelay() {
+        XCTAssertEqual(TypingSettings().savedTextHoldDelay, 0.4)
+        XCTAssertEqual(TouchPolicy(TypingSettings()).savedTextHoldDelay, 0.4)
+        var typing = TypingSettings()
+        typing.savedTextHoldDelay = 0.9
+        XCTAssertEqual(TouchPolicy(typing).savedTextHoldDelay, 0.9)
+        typing.savedTextHoldDelay = 0
+        XCTAssertEqual(TouchPolicy(typing).savedTextHoldDelay, 0.2)
+        // It is a different, longer hold than More's, so the two never fight.
+        XCTAssertGreaterThan(TouchPolicy(TypingSettings()).savedTextHoldDelay, TouchPolicy(TypingSettings()).speakLastWordDelay)
+    }
+
+    func testTheHoldIsOnTheLettersPageKeyOnly() {
+        // The key held is the 123 key, which is the only key on the letters page with this action.
+        let holdKeys = KeyboardLayout.letters.rows.flatMap { $0 }.filter { $0.action == .page(.numbers) }
+        XCTAssertEqual(holdKeys.map(\.id), ["page.numbers"])
+    }
+
     func testHoldingMoreBeatsTheRestDelay() {
         XCTAssertEqual(TouchRules.speakLastWordDelay, 0.25)
         XCTAssertEqual(TouchPolicy(TypingSettings()).speakLastWordDelay, TouchRules.speakLastWordDelay)

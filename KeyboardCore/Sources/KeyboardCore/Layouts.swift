@@ -17,19 +17,36 @@ extension KeyboardLayout {
         bottomRow(switchTo: .numbers, label: "123", spoken: "numbers"),
     ])
 
+    /// Apple's numbers page, with a row of common symbols under the digits and the bottom symbol row
+    /// padded to ten key widths, so every key is as wide as a letter key. No symbol appears twice.
     public static let numbers = KeyboardLayout(page: .numbers, rows: [
         "1234567890".map(symbol),
+        "#%*+=~<>€£".map(symbol),
         "-/:;()$&@\"".map(symbol),
         [pageKey(.symbols, label: "#+=", spoken: "more symbols", width: 1.5)]
-            + ".,?!'".map(symbol) + [backspace],
+            + "_.,?!'…".map(symbol) + [backspace],
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
+
+    /// The numbers page without the extra symbol row, for keyboards too short to give five rows keys
+    /// big enough to hit. The keys keep their ids, so themes treat them the same.
+    public static let numbersCompact = KeyboardLayout(page: .numbers, rows: [numbers.rows[0], numbers.rows[2],
+                                                                            numbers.rows[3], numbers.rows[4]])
+
+    /// The smallest height a key on the numbers page may get before the extra symbol row is dropped.
+    public static let smallestNumbersKeyHeight = 36.0
+
+    /// The numbers page that fits. The pages above the letters page's last two rows share the room of
+    /// two letter rows, so three rows of keys there are each two thirds of a letter row tall.
+    public static func numbersLayout(letterRowHeight: Double) -> KeyboardLayout {
+        letterRowHeight * 2 / 3 >= smallestNumbersKeyHeight ? numbers : numbersCompact
+    }
 
     public static let symbols = KeyboardLayout(page: .symbols, rows: [
         "[]{}#%^*+=".map(symbol),
         "_\\|~<>€£¥•".map(symbol),
         [pageKey(.numbers, label: "123", spoken: "numbers", width: 1.5)]
-            + ".,?!'".map(symbol) + [backspace],
+            + "\".,?!'…".map(symbol) + [backspace],
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 

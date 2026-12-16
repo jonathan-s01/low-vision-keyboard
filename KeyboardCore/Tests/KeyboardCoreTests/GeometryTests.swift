@@ -99,3 +99,174 @@ struct GeometryTests {
         #expect(huge.keys.allSatisfy { $0.frame.height > 10 })
     }
 }
+
+struct PageAlignmentTests {
+    private func frame(_ geometry: KeyboardGeometry, _ id: String) -> CGRect { geometry.keys.first { $0.key.id == id }!.frame }
+
+    /// Every combination the keyboard can be in.
+    private var cases: [(letters: KeyboardLayout, number: Bool, gap: Double, spacing: Double, hidden: Set<String>, size: CGSize)] {
+        var result: [(KeyboardLayout, Bool, Double, Double, Set<String>, CGSize)] = []
+        for letters in [KeyboardLayout.letters, .wideLetters] {
+            for number in [false, true] {
+                for hidden in [Set<String>(), ["nextKeyboard"]] {
+                    for size in [CGSize(width: 430, height: 300), CGSize(width: 320, height: 180), CGSize(width: 1024, height: 420)] {
+                        result.append((letters, number, number ? 10 : 0, 4, hidden, size))
+                        result.append((letters, number, 0, 10, hidden, size))
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    @Test func pageSwitchAndDeleteNeverMoveOrResize() {
+        for item in cases {
+            let letters = KeyboardGeometry(layout: item.letters, size: item.size, spacing: item.spacing,
+                                           showsNumberRow: item.number, hidden: item.hidden, numberRowGap: item.gap)
+            for page in [KeyboardLayout.numbers, .symbols] {
+                let geometry = KeyboardGeometry.page(page, letters: item.letters, size: item.size, spacing: item.spacing,
+                                                     showsNumberRow: item.number, hidden: item.hidden,
+                                                     numberRowGap: item.gap)
+                #expect(frame(geometry, "backspace") == frame(letters, "backspace"))
+                // 123 on letters, ABC on the other pages: the bottom left key.
+                #expect(frame(geometry, "page.letters") == frame(letters, "page.numbers"))
+                for id in ["page.emoji", "space", "page.tools", "return"] {
+                    #expect(frame(geometry, id) == frame(letters, id))
+                }
+                if !item.hidden.contains("nextKeyboard") {
+                    #expect(frame(geometry, "nextKeyboard") == frame(letters, "nextKeyboard"))
+                }
+            }
+        }
+    }
+
+    @Test func pageKeysStayInsideAndNeverOverlap() {
+        for item in cases {
+            for page in [KeyboardLayout.numbers, .symbols] {
+                let geometry = KeyboardGeometry.page(page, letters: item.letters, size: item.size, spacing: item.spacing,
+                                                     showsNumberRow: item.number, hidden: item.hidden,
+                                                     numberRowGap: item.gap)
+                #expect(geometry.keys.count == page.rows.flatMap { $0 }.count - item.hidden.count)
+                let bounds = CGRect(origin: .zero, size: item.size).insetBy(dx: -0.01, dy: -0.01)
+                for (index, placed) in geometry.keys.enumerated() {
+                    #expect(bounds.contains(placed.frame))
+                    #expect(placed.frame.width > 4 && placed.frame.height > 4)
+                    for other in geometry.keys[(index + 1)...] { #expect(!placed.frame.intersects(other.frame)) }
+                }
+            }
+        }
+    }
+
+    @Test func symbolRowKeysAreAsWideAsLetterKeysOnTheNormalLayout() {
+        for number in [false, true] {
+            let size = CGSize(width: 430, height: 300)
+            let letters = KeyboardGeometry(layout: .letters, size: size, spacing: 4, showsNumberRow: number)
+            let q = frame(letters, "q").width
+            for page in [KeyboardLayout.numbers, .symbols] {
+                let geometry = KeyboardGeometry.page(page, letters: .letters, size: size, spacing: 4, showsNumberRow: number)
+                for placed in geometry.keys where placed.key.category == .punctuation || placed.key.category == .number {
+                    #expect(abs(placed.frame.width - q) < 0.001, "\(placed.key.id) on \(page.page)")
+                }
+                // The #+= or 123 key sits where shift is.
+                let switchID = page.page == .numbers ? "page.symbols" : "page.numbers"
+                #expect(frame(geometry, switchID) == frame(letters, "shift"))
+            }
+        }
+    }
+
+    @Test func upperRowsShareTheRoomAboveTheLettersPageBottomRows() {
+        let size = CGSize(width: 430, height: 300)
+        let letters = KeyboardGeometry(layout: .letters, size: size, spacing: 4)
+        let numbers = KeyboardGeometry.page(.numbers, letters: .letters, size: size, spacing: 4)
+        let rowTop = frame(letters, "z").minY - 2
+        let digits = frame(numbers, "1")
+        let symbolRow = frame(numbers, "#")
+        let punctuation = frame(numbers, "-")
+        #expect(abs(digits.minY - 2) < 0.001)
+        #expect(abs(frame(numbers, "_").minY - 2 - rowTop) < 0.001)
+        #expect(digits.height == symbolRow.height && symbolRow.height == punctuation.height)
+        #expect(abs(punctuation.maxY + 2 - rowTop) < 0.001)
+        // Three rows share the room of two, and are still comfortably tall.
+        #expect(digits.height > 30)
+        #expect(digits.height < frame(letters, "q").height)
+    }
+
+    @Test func withoutALettersPageOtherPagesLayOutAsBefore() {
+        let size = CGSize(width: 430, height: 300)
+        let plain = KeyboardGeometry(layout: .numbers, size: size, spacing: 4)
+        #expect(plain.keys.count == KeyboardLayout.numbers.rows.flatMap { $0 }.count)
+        let heights = Set(plain.keys.map { $0.frame.height })
+        #expect(heights.count == 1)
+    }
+
+    @Test func numbersAndSymbolsPagesFollowApple() {
+        func ids(_ layout: KeyboardLayout, row: Int) -> String { layout.rows[row].map(\.id).joined(separator: " ") }
+        #expect(ids(.numbers, row: 0) == "1 2 3 4 5 6 7 8 9 0")
+        #expect(ids(.numbers, row: 2) == "- / : ; ( ) $ & @ \"")
+        #expect(ids(.numbers, row: 3) == "page.symbols _ . , ? ! ' … backspace")
+        #expect(ids(.symbols, row: 0) == "[ ] { } # % ^ * + =")
+        #expect(ids(.symbols, row: 1) == "_ \\ | ~ < > € £ ¥ •")
+        #expect(ids(.symbols, row: 2) == "page.numbers \" . , ? ! ' … backspace")
+        for layout in [KeyboardLayout.numbers, .symbols] {
+            for row in layout.rows {
+                #expect(row.reduce(0) { $0 + $1.width } == 10)
+            }
+            for key in layout.rows.dropLast().flatMap({ $0 }) where key.category != .action {
+                #expect(key.width == 1)
+            }
+        }
+    }
+
+    @Test func numbersPageSymbolRowHasNoDuplicatesAndMostUsedSymbols() {
+        let all = KeyboardLayout.numbers.rows.flatMap { $0 }.map(\.id)
+        #expect(Set(all).count == all.count)
+        #expect(KeyboardLayout.numbers.rows[1].map(\.id).joined() == "#%*+=~<>€£")
+        #expect(KeyboardLayout.numbers.rows[1].allSatisfy { $0.category == .punctuation })
+    }
+
+    /// Themes refer to key ids, so every key that used to be on these pages is still there.
+    @Test func everyOldKeyIDIsStillOnItsPage() {
+        let oldNumbers = Array("1234567890-/:;()$&@\".,?!'").map(String.init) + ["page.symbols", "backspace"]
+        let oldSymbols = Array("[]{}#%^*+=_\\|~<>€£¥•.,?!'").map(String.init) + ["page.numbers", "backspace"]
+        let bottom = ["page.letters", "nextKeyboard", "page.emoji", "space", "page.tools", "return"]
+        let numbers = Set(KeyboardLayout.numbers.rows.flatMap { $0 }.map(\.id))
+        let symbols = Set(KeyboardLayout.symbols.rows.flatMap { $0 }.map(\.id))
+        #expect(Set(oldNumbers + bottom).isSubset(of: numbers))
+        #expect(Set(oldSymbols + bottom).isSubset(of: symbols))
+        // A rule written for those ids still picks them out.
+        let rule = KeySelector.keys(["$", "page.symbols", "."])
+        #expect(rule.keyIDs(in: .numbers).sorted() == ["$", ".", "page.symbols"])
+        #expect(KeySelector.category(.number).keyIDs(in: .numbers).count == 10)
+    }
+
+    @Test func theNumberRowOfTheLettersPageIsStillTheDigits() {
+        let geometry = KeyboardGeometry(layout: .letters, size: CGSize(width: 430, height: 300), spacing: 4, showsNumberRow: true)
+        #expect(geometry.keys.filter { $0.position.row == KeyboardGeometry.numberRowIndex }.map(\.key.id).joined() == "1234567890")
+    }
+}
+
+struct CompactNumbersTests {
+    @Test func shortKeyboardsDropTheExtraSymbolRowButKeepEveryOtherKey() {
+        // A phone in landscape has letter rows about 29 points tall.
+        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 29) == .numbersCompact)
+        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 78) == .numbers)
+        // Exactly where three rows in the room of two reach the smallest key height.
+        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 54) == .numbers)
+        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 53.9) == .numbersCompact)
+        let compact = KeyboardLayout.numbersCompact.rows.flatMap { $0 }.map(\.id)
+        let full = KeyboardLayout.numbers.rows.flatMap { $0 }.map(\.id)
+        #expect(Set(compact).isSubset(of: Set(full)))
+        #expect(Set(full).subtracting(compact) == Set(KeyboardLayout.numbers.rows[1].map(\.id)))
+        #expect(KeyboardLayout.numbersCompact.rows.count == 4)
+    }
+
+    @Test func compactPageStillLinesUpWithTheLettersPage() {
+        let size = CGSize(width: 430, height: 140)
+        let letters = KeyboardGeometry(layout: .letters, size: size, spacing: 4)
+        let page = KeyboardGeometry.page(.numbersCompact, letters: .letters, size: size, spacing: 4)
+        for id in ["backspace", "space", "return"] {
+            #expect(page.keys.first { $0.key.id == id }!.frame == letters.keys.first { $0.key.id == id }!.frame)
+        }
+        #expect(page.keys.first { $0.key.id == "page.letters" }!.frame == letters.keys.first { $0.key.id == "page.numbers" }!.frame)
+    }
+}

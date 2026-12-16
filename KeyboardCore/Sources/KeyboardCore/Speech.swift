@@ -14,6 +14,8 @@ public struct SpeechSettings: Codable, Hashable, Sendable {
     public var volume = 1.0
     public var voiceIdentifier: String?
     public var speaksWhileVoiceOverRuns = false
+    /// Keys that are spoken even when saying every character is off. See `AlwaysSpeakGroup`.
+    public var alwaysSpeak: [KeySelector] = []
 
     public init() {}
 }
@@ -43,6 +45,9 @@ public struct SpeechPlanner: Sendable {
         self.settings = settings
     }
 
+    /// The delete key says what it removed, either because that is on or because Delete is always spoken.
+    private var speaksDeleted: Bool { settings.speaksDeletedCharacters || settings.alwaysSpeaksDelete }
+
     /// Call when the cursor moves or the text field changes.
     public mutating func reset() {
         typedBuffer = ""
@@ -52,15 +57,16 @@ public struct SpeechPlanner: Sendable {
     public mutating func inserted(_ text: String, contextBefore: String?) -> [Utterance] {
         let before = contextBefore ?? typedBuffer
         defer { record(text) }
+        let speaksKey = settings.speaksCharacters || settings.alwaysSpeaks(typed: text)
         if text.allSatisfy(Self.isWordCharacter) {
-            return settings.speaksCharacters ? [Utterance(CharacterNames.spokenName(for: text))] : []
+            return speaksKey ? [Utterance(CharacterNames.spokenName(for: text))] : []
         }
         let word = finishedWord(context: before)
         var result: [Utterance] = []
         if settings.speaksWords, !word.isEmpty { result.append(Utterance(word)) }
         // Saying "space" after every word is noise, so the finished word replaces it.
         let isBlank = text.allSatisfy(\.isWhitespace)
-        if settings.speaksCharacters, !(isBlank && !result.isEmpty) {
+        if speaksKey, !(isBlank && !result.isEmpty) {
             result.append(Utterance(CharacterNames.spokenName(for: text)))
         }
         return result
@@ -84,7 +90,7 @@ public struct SpeechPlanner: Sendable {
         if !typedBuffer.isEmpty { typedBuffer.removeLast() }
         guard let removed = before.last else { return [] }
         var result: [Utterance] = []
-        if settings.speaksDeletedCharacters {
+        if speaksDeleted {
             result.append(Utterance(CharacterNames.spokenName(for: String(removed)), pitch: .low))
         }
         if settings.speaksRemainingWord {
@@ -97,14 +103,14 @@ public struct SpeechPlanner: Sendable {
     /// For removing a swiped word in one go.
     public mutating func deletedWord(_ word: String) -> [Utterance] {
         typedBuffer.removeLast(min(word.count, typedBuffer.count))
-        return settings.speaksDeletedCharacters ? [Utterance(word, pitch: .low)] : []
+        return speaksDeleted ? [Utterance(word, pitch: .low)] : []
     }
 
     /// For a word-level delete. Says the deleted word once, in the lower pitch, never each letter.
     /// Only spaces or punctuation are named instead.
     public mutating func deletedText(_ removed: String) -> [Utterance] {
         typedBuffer.removeLast(min(removed.count, typedBuffer.count))
-        guard settings.speaksDeletedCharacters, !removed.isEmpty else { return [] }
+        guard speaksDeleted, !removed.isEmpty else { return [] }
         let word = DeleteRules.word(in: removed)
         if !word.isEmpty { return [Utterance(word, pitch: .low)] }
         let names = removed.prefix(3).map { CharacterNames.spokenName(for: String($0)) }

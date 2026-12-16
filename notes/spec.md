@@ -1,6 +1,6 @@
 # Keyboard spec
 
-Draft 3, 2026-12-14. Updated after the first test on an iPhone 15 Pro Max.
+Draft 4, 2026-12-15. Updated after the second test on an iPhone 15 Pro Max.
 
 Test devices: iPhone 15 Pro Max and an iPad. Jonathan uses VoiceOver, Zoom and Larger Text, so the keyboard has to work with all three. There is no paid Apple Developer account for now.
 
@@ -84,7 +84,9 @@ Starting themes: white on black with outlines, yellow on black, black on white, 
 
 - Letters, numbers and symbols pages, shift, caps lock, space, return, delete with repeat.
 - The bottom row on all three pages is: 123 (or ABC), emoji, space, More and return. A globe (next keyboard) key sits after 123 only when iOS asks for one, and its width then goes to the space bar. The More key shows a small four-way arrows symbol (the SF Symbol arrow.up.and.down.and.arrow.left.and.right, in the key's text colour, scaled by the label size) instead of a word, is as wide as the emoji key, and VoiceOver still calls it "More". The space bar takes the width it saved. Return shows the ⏎ symbol and is as wide as the 123 key. VoiceOver says what it really does, such as "Send", "Go" or "Return". More opens the arrows and tools page, which also has a Saved text button. There is no separate saved text key.
-- The More, emoji and saved text pages put their delete key exactly where the letters page has it (same size and place, taken from the same key geometry, so it follows the number row, spacing, wide arrangement and iPad). Hold to repeat works there too. The page content keeps clear of that column; back and next keyboard stay in a strip along the bottom.
+- Delete and the key at the bottom left (123 on letters, ABC on every other page) never change size or place. The numbers, symbols, More, emoji and saved text pages all take their frames from the letters page's geometry (`KeyboardGeometry` with `matching:` for the numbers and symbols pages, `PageKeyFrames` for the others), so it follows the number row, spacing, wide arrangement and iPad. On the numbers and symbols pages the whole bottom row and the two ends of the row above it (the #+= or 123 key where shift is, and delete) match the letters page too, and the rows above share the room that is left. Hold to repeat works for delete everywhere. On the other pages the content keeps clear of the delete column and sits above the bottom row, where ABC, and the globe when iOS asks for one, are drawn.
+- Numbers page, following Apple's: 1 to 0; a row of common symbols (# % * + = ~ < > € £); - / : ; ( ) $ & @ "; then #+=, _ . , ? ! ' … and delete. Symbols page: [ ] { } # % ^ * + =; _ \ | ~ < > € £ ¥ •; then 123, " . , ? ! ' … and delete. Every key in those rows is as wide as a letter key. No symbol appears twice on a page. Key ids are unchanged apart from the new keys, so theme rules by id, category or column keep working; rules by row number on the numbers page now count the new symbol row as row 2, which moves the later rows down one. Five rows share the height the letters page has, so each upper row is about two thirds as tall as a letter row. When that would be under 36 points (a phone in landscape), the page falls back to Apple's four rows. The swipe decoder only ever looks at the letters page.
+- Holding 123 on the letters page for 0.4 seconds (adjustable from 0.2 to 1.5 seconds in the Typing settings, under 123 key) opens the saved text page directly, and letting go types nothing. A tap still opens the numbers page. It is a separate time from More's because More must win against the half second resting delay, while 123 can wait a little longer so a normal tap never opens saved text by accident. VoiceOver users get a "Saved text" action on that key. It doesn't work with Type on touch.
 - Holding More for more than a quarter of a second (adjustable from 0.1 to 1 second in the Typing settings, as are the delete hold time and repeat speed) says the last word typed, even when speech of words is off, and letting go afterwards doesn't open the page. VoiceOver users get a "Speak last word" action on the More key. Speech still needs Full Access.
 - A key types when the finger lifts. Typing on touch is an option, but it turns swipe typing off.
 - Resting on a key briefly and then sliding lets the finger find another key before lifting. Moving straight away starts a swipe instead.
@@ -129,6 +131,7 @@ Each item has its own switch:
 - the character that was deleted, in a lower pitch: on
 - what remains of the word after each delete: off, available as an option
 - names of emoji and saved text: on
+- Always say these keys: a list of keys that are spoken even when character speech is off. Groups: Numbers, Symbols and punctuation, Space, Return and Delete, plus any single keys typed into a box in the Speech screen. They are stored as ordinary key selectors (a category or a set of key ids). A listed key behaves as if character speech were on for that key only: so Space still says only the finished word when word speech is on, and Delete says the deleted letter or word in the lower pitch. Resting a finger on a listed key to explore it says it too. Like all speech it needs Full Access.
 
 Rules, following VoiceOver's habits:
 
@@ -166,7 +169,7 @@ Opens from the More key. Moving the cursor is the top priority here.
 - Each move speaks the character or words the cursor passed. Reaching the edge of the visible text says "start" or "end".
 - Up and down move to the same column in the previous or next line. A line here is the text between new line characters, because iOS doesn't tell keyboards where a long line wraps on screen. The column counts characters from the start of the line. With no line above or below in the text iOS shows, the cursor goes to the start or the end. Each move says the line it lands in.
 - A Saved text button opens the saved text page.
-- The arrows are large and fill most of the page, laid out like a direction pad.
+- The arrows are laid out like a direction pad (left and right tall, up and down stacked between them), drawn as SF Symbols that scale with their key. The pad is sized to fit the page's visible room, so it is whole at every screen size, in landscape and on an iPad. Each key is at most 56 points tall and 1.8 times as wide, and the pad is centred. The other buttons scroll below it.
 - "Read sentence" speaks the last sentence, and "Read all" speaks all the text iOS shows the keyboard. That may not be the whole message.
 - Theme buttons switch looks quickly. The choice is remembered when Full Access is on.
 
@@ -183,6 +186,7 @@ The keyboard leaves Apple's button alone. Where a phone doesn't show one, the ne
 - Follows Larger Text, Bold Text, Increase Contrast, Reduce Motion and dark mode.
 - Every control works with VoiceOver and Voice Control, has a target of at least 44 by 44 points, and never relies on colour alone.
 - Setup explains how to turn the keyboard on and what Full Access does.
+- Lists that can be reordered (the changes in a theme, saved text, favourite emoji) use iOS's own reordering. A Reorder button turns on the drag handles, and VoiceOver offers Move up and Move down in its actions menu. Swiping a row deletes it. The button says Reorder, not Edit, and is separate from a screen's own Done button.
 - Themes can be copied, renamed, exported and imported as files.
 - A backup file holds every theme, setting, favourite and saved text, and can restore them. The app warns that the file contains the saved text.
 

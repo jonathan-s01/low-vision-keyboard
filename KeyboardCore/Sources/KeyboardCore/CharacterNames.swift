@@ -16,6 +16,6 @@ public enum CharacterNames {
         "{": "open brace", "}": "close brace", "#": "hash", "%": "percent", "^": "caret",
         "*": "asterisk", "+": "plus", "=": "equals", "_": "underscore", "\\": "backslash",
         "|": "vertical bar", "~": "tilde", "<": "less than", ">": "greater than",
-        "€": "euro", "£": "pound", "¥": "yen", "•": "bullet",
+        "€": "euro", "£": "pound", "¥": "yen", "•": "bullet", "…": "ellipsis",
     ]
 }

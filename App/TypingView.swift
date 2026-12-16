@@ -114,6 +114,15 @@ struct TypingView: View {
             }
 
             Section {
+                SettingSlider(title: "Hold 123 to open saved text",
+                              valueText: seconds(typing.savedTextHoldDelay),
+                              detail: "On the letters page, tap 123 for numbers, or hold it this long to open your saved text. Letting go afterwards types nothing. With VoiceOver, use the Saved text action on the 123 key. Holding doesn't work with Type on touch.",
+                              value: model.binding(\.typing.savedTextHoldDelay), range: 0.2...1.5, step: 0.05)
+            } header: {
+                Text("123 key")
+            }
+
+            Section {
                 SettingToggle(title: "Key click sounds", needsFullAccess: true,
                               isOn: model.binding(\.typing.keySounds))
                 SettingToggle(title: "Vibration when you press a key", needsFullAccess: true,

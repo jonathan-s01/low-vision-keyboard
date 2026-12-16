@@ -40,6 +40,9 @@ public final class KeyGridView: UIView {
     public enum ShiftState: Sendable { case off, on, locked }
 
     public var layout = KeyboardLayout.letters { didSet { refresh(oldValue != layout) } }
+    /// The letters page this grid belongs to. Other pages line up with it, so the page switch and
+    /// delete keys stay put.
+    public var lettersLayout = KeyboardLayout.letters { didSet { refresh(oldValue != lettersLayout) } }
     public var theme = Theme.starters[0] { didSet { refresh(oldValue != theme) } }
     public var spacing = 4.0 { didSet { refresh(oldValue != spacing) } }
     public var showsNumberRow = false { didSet { refresh(oldValue != showsNumberRow) } }
@@ -80,7 +83,7 @@ public final class KeyGridView: UIView {
     private func updateGeometry() {
         geometry = KeyboardGeometry(layout: layout, size: bounds.size, spacing: spacing,
                                     showsNumberRow: showsNumberRow, hidden: hiddenKeyIDs,
-                                    numberRowGap: theme.numberRowGap)
+                                    numberRowGap: theme.numberRowGap, matching: lettersLayout)
     }
 
     /// What a key shows right now.

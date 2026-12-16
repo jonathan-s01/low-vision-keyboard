@@ -279,8 +279,8 @@ final class AppModel {
         edit { $0.favoriteEmoji.remove(at: index) }
     }
 
-    func moveFavouriteEmoji(from source: Int, to destination: Int) {
-        edit { $0.favoriteEmoji.move(from: source, to: destination) }
+    func moveFavouriteEmoji(from source: IndexSet, to destination: Int) {
+        edit { $0.favoriteEmoji.move(fromOffsets: source, toOffset: destination) }
     }
 
     // MARK: Saved text
@@ -302,13 +302,6 @@ final class AppModel {
 
     func deleteSavedText(_ id: UUID) {
         edit { $0.savedText.removeAll { $0.id == id } }
-    }
-
-    func moveSavedText(_ id: UUID, by offset: Int) {
-        guard let index = settings.savedText.firstIndex(where: { $0.id == id }) else { return }
-        let target = index + offset
-        guard settings.savedText.indices.contains(target) else { return }
-        edit { $0.savedText.swapAt(index, target) }
     }
 
     func moveSavedText(from source: IndexSet, to destination: Int) {

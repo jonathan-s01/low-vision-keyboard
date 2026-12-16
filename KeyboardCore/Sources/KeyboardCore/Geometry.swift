@@ -21,8 +21,14 @@ public struct KeyboardGeometry: Hashable, Sendable {
     /// - Parameter hidden: ids to leave out. Their width goes to the space bar, and the
     ///   other keys keep their theme positions.
     /// - Parameter numberRowGap: extra points between the number row and the rows under it.
+    /// - Parameter letters: for the numbers and symbols pages. The page's last two rows then sit
+    ///   exactly where the letters page has its last two rows, and the key at each end of the
+    ///   second to last row (the page switch and delete) and every key of the bottom row take the
+    ///   letters page's frames. So 123, ABC and delete never move or change size when the page
+    ///   changes. The rows above share the room that is left.
     public init(layout: KeyboardLayout, size: CGSize, spacing: Double,
-                showsNumberRow: Bool = false, hidden: Set<String> = [], numberRowGap: Double = 0) {
+                showsNumberRow: Bool = false, hidden: Set<String> = [], numberRowGap: Double = 0,
+                matching letters: KeyboardLayout? = nil) {
         self.size = size
         var rows = layout.rows.enumerated().map { (index: $0.offset, keys: $0.element) }
         if showsNumberRow, layout.page == .letters {
@@ -34,6 +40,27 @@ public struct KeyboardGeometry: Hashable, Sendable {
         let gap = hasNumberRow && rows.count > 1 ? min(max(numberRowGap, 0), size.height * 0.25) : 0
         let rowHeight = (size.height - gap) / Double(max(rows.count, 1))
         dividerY = gap > 0 ? rowHeight + gap / 2 : nil
+
+        // The letters page's last two rows, when this page has to line up with them.
+        var anchorRows: [[CGRect]] = []
+        if let letters, layout.page != .letters, layout.rows.count >= 3, size.width > 0, size.height > 0 {
+            let reference = KeyboardGeometry(layout: letters, size: size, spacing: spacing,
+                                             showsNumberRow: showsNumberRow, hidden: hidden,
+                                             numberRowGap: numberRowGap)
+            if let last = reference.keys.map(\.position.row).max(), last >= 1 {
+                func cells(_ row: Int) -> [CGRect] {
+                    reference.keys.filter { $0.position.row == row }
+                        .map { $0.frame.insetBy(dx: -spacing / 2, dy: -spacing / 2) }
+                }
+                let pair = [cells(last - 1), cells(last)]
+                let visibleLast = layout.rows[layout.rows.count - 1].filter { !hidden.contains($0.id) }.count
+                if pair[0].count >= 2, pair[1].count == visibleLast { anchorRows = pair }
+            }
+        }
+        let aligned = !anchorRows.isEmpty
+        let upperCount = max(rows.count - 2, 1)
+        let upperHeight = aligned ? (anchorRows[0].map { Double($0.minY) }.min() ?? 0) / Double(upperCount) : rowHeight
+
         var placed: [PlacedKey] = []
         for (line, row) in rows.enumerated() {
             let freed = row.keys.filter { hidden.contains($0.id) }.reduce(0) { $0 + $1.width }
@@ -41,21 +68,62 @@ public struct KeyboardGeometry: Hashable, Sendable {
             let widths = visible.map { $0.element.width + ($0.element.action == .space ? freed : 0) }
             let total = widths.reduce(0, +)
             guard total > 0 else { continue }
-            // A slightly short row is centred, like row 2 of QWERTY. A much shorter one is stretched.
-            // The small allowance keeps the choice from depending on rounding in the key widths:
-            // nine keys in a ten key row used to be stretched or centred by accident.
-            let unit = size.width / (total < fullWidth - 1 - 1e-9 ? total : max(fullWidth, total))
-            var x = (size.width - total * unit) / 2
-            for (item, width) in zip(visible, widths) {
-                let top = Double(line) * rowHeight + (hasNumberRow && line > 0 ? gap : 0)
-                let cell = CGRect(x: x, y: top, width: width * unit, height: rowHeight)
+            var top = Double(line) * rowHeight + (hasNumberRow && line > 0 ? gap : 0)
+            var height = rowHeight
+            var cells: [CGRect] = []
+            let fromEnd = rows.count - 1 - line
+            if aligned, fromEnd < 2 {
+                let anchors = anchorRows[1 - fromEnd]
+                let anchorTop = anchors.map { Double($0.minY) }.min() ?? top
+                top = anchorTop
+                height = (anchors.map { Double($0.maxY) }.max() ?? anchorTop) - anchorTop
+                if fromEnd == 0 {
+                    cells = anchors
+                } else if visible.count >= 2 {
+                    // The two ends match the letters page. The keys between share what is left.
+                    let first = anchors[0], end = anchors[anchors.count - 1]
+                    let middle = widths[1..<(widths.count - 1)]
+                    let middleTotal = middle.reduce(0, +)
+                    var x = first.maxX
+                    let room = end.minX - first.maxX
+                    cells = [first]
+                    for width in middle {
+                        let share = middleTotal > 0 ? room * width / middleTotal : 0
+                        cells.append(CGRect(x: x, y: top, width: share, height: height))
+                        x += share
+                    }
+                    cells.append(end)
+                }
+            } else if aligned {
+                top = Double(line) * upperHeight
+                height = upperHeight
+            }
+            if cells.count != visible.count {
+                // A slightly short row is centred, like row 2 of QWERTY. A much shorter one is stretched.
+                // The small allowance keeps the choice from depending on rounding in the key widths:
+                // nine keys in a ten key row used to be stretched or centred by accident.
+                let unit = size.width / (total < fullWidth - 1 - 1e-9 ? total : max(fullWidth, total))
+                var x = (size.width - total * unit) / 2
+                cells = widths.map { width in
+                    defer { x += width * unit }
+                    return CGRect(x: x, y: top, width: width * unit, height: height)
+                }
+            }
+            for (item, cell) in zip(visible, cells) {
                 placed.append(PlacedKey(key: item.element,
                                         position: KeyPosition(row: row.index, column: item.offset),
                                         frame: cell.insetBy(dx: spacing / 2, dy: spacing / 2)))
-                x += width * unit
             }
         }
         keys = placed
+    }
+
+    /// The numbers and symbols pages line up with the letters page.
+    public static func page(_ layout: KeyboardLayout, letters: KeyboardLayout, size: CGSize, spacing: Double,
+                            showsNumberRow: Bool = false, hidden: Set<String> = [],
+                            numberRowGap: Double = 0) -> KeyboardGeometry {
+        KeyboardGeometry(layout: layout, size: size, spacing: spacing, showsNumberRow: showsNumberRow,
+                         hidden: hidden, numberRowGap: numberRowGap, matching: letters)
     }
 
     /// The closest key, so the gaps between keys still work. Nil only outside the keyboard.

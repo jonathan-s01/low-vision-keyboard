@@ -109,7 +109,27 @@ enum BackupFile {
         t.deleteRepeatInterval = ThemeFile.clamp(t.deleteRepeatInterval, 0.03...0.4, fallback: 0.12)
         t.deleteFastDelay = ThemeFile.clamp(t.deleteFastDelay, 1...6, fallback: 2)
         t.speakLastWordDelay = ThemeFile.clamp(t.speakLastWordDelay, 0.1...1, fallback: 0.25)
+        t.savedTextHoldDelay = ThemeFile.clamp(t.savedTextHoldDelay, 0.2...1.5, fallback: 0.4)
         return t
+    }
+
+    /// Only categories and key ids can be chosen in the app, so nothing else is kept. Ids that aren't
+    /// keys are dropped, and the list stays short.
+    static func sanitizedAlwaysSpeak(_ selectors: [KeySelector]) -> [KeySelector] {
+        var result: [KeySelector] = []
+        let valid = Set(AlwaysSpeak.knownKeyIDs).union(["return", "backspace", "space"])
+        for selector in selectors.prefix(40) {
+            switch selector {
+            case .category:
+                if !result.contains(selector) { result.append(selector) }
+            case .keys(let ids):
+                let kept = ids.filter { valid.contains($0) }
+                if !kept.isEmpty, !result.contains(.keys(kept)) { result.append(.keys(kept)) }
+            default:
+                break
+            }
+        }
+        return result
     }
 
     static func sanitized(_ speech: SpeechSettings) -> SpeechSettings {
@@ -117,6 +137,7 @@ enum BackupFile {
         s.rate = ThemeFile.clamp(s.rate, 0...1, fallback: 0.5)
         s.volume = ThemeFile.clamp(s.volume, 0...1, fallback: 1)
         if let id = s.voiceIdentifier, id.count > maxVoiceIdentifierLength { s.voiceIdentifier = nil }
+        s.alwaysSpeak = sanitizedAlwaysSpeak(s.alwaysSpeak)
         return s
     }
 }

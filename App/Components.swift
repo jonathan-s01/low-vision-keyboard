@@ -85,40 +85,19 @@ struct NoticeRow: View {
     }
 }
 
-/// Move up, move down and remove, as buttons that stack when there is no room.
-struct ReorderButtons: View {
-    var canMoveUp: Bool
-    var canMoveDown: Bool
-    var removeTitle = "Remove"
-    var onUp: () -> Void
-    var onDown: () -> Void
-    var onRemove: () -> Void
+/// Turns reordering on and off for the list it sits in. It says what it does, unlike a bare Edit
+/// button, and it is separate from a screen's own Done button. While it is on, each row shows a
+/// handle to drag, and VoiceOver offers Move up, Move down and drag in the actions menu. Swiping a
+/// row to delete keeps working.
+struct ReorderToggle: View {
+    @Environment(\.editMode) private var editMode
+
+    private var isOn: Bool { editMode?.wrappedValue.isEditing == true }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { buttons }
-            VStack(alignment: .leading) { buttons }
+        Button(isOn ? "Stop reordering" : "Reorder") {
+            withAnimation { editMode?.wrappedValue = isOn ? .inactive : .active }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-    }
-
-    @ViewBuilder private var buttons: some View {
-        Button(action: onUp) { Label("Move up", systemImage: "arrow.up") }
-            .disabled(!canMoveUp)
-        Button(action: onDown) { Label("Move down", systemImage: "arrow.down") }
-            .disabled(!canMoveDown)
-        Button(role: .destructive, action: onRemove) { Label(removeTitle, systemImage: "trash") }
-    }
-}
-
-extension View {
-    /// The same moves as the buttons, for VoiceOver's actions menu.
-    func moveActions(canMoveUp: Bool, canMoveDown: Bool, removeTitle: String = "Remove",
-                     onUp: @escaping () -> Void, onDown: @escaping () -> Void,
-                     onRemove: @escaping () -> Void) -> some View {
-        accessibilityAction(named: "Move up") { if canMoveUp { onUp() } }
-            .accessibilityAction(named: "Move down") { if canMoveDown { onDown() } }
-            .accessibilityAction(named: removeTitle, onRemove)
+        .accessibilityHint(isOn ? "Hides the handles" : "Shows handles to drag rows into a new order. VoiceOver adds Move up and Move down actions.")
     }
 }

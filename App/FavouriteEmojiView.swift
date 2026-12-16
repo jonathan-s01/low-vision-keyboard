@@ -7,45 +7,40 @@ struct FavouriteEmojiView: View {
 
     var body: some View {
         let emoji = model.settings.favoriteEmoji.emoji
-        Form {
+        List {
             Section {
                 Text("These 10 emoji come first on the keyboard. They stay in this order. The keyboard never moves them.")
             }
             Section {
-                ForEach(0..<FavoriteEmoji.capacity, id: \.self) { slot in
-                    slotRow(slot, emoji: emoji)
+                // Emoji can repeat nowhere, so the emoji itself identifies a row.
+                ForEach(Array(emoji.enumerated()), id: \.element) { slot, item in
+                    HStack(spacing: 12) {
+                        Text("Slot \(slot + 1)").font(.headline)
+                        Text(item).font(.largeTitle)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                }
+                .onMove { model.moveFavouriteEmoji(from: $0, to: $1) }
+                .onDelete { offsets in
+                    for index in offsets.sorted(by: >) { model.removeFavouriteEmoji(at: index) }
+                }
+                ForEach(emoji.count..<FavoriteEmoji.capacity, id: \.self) { slot in
+                    Text("Slot \(slot + 1): empty")
+                        .frame(minHeight: 44, alignment: .leading)
+                        .moveDisabled(true)
+                        .deleteDisabled(true)
                 }
             } header: {
                 Text("Your 10 slots")
+            } footer: {
+                Text("Tap Reorder to drag them into a new order. Swipe an emoji to remove it.")
             }
             addSection(emoji)
         }
         .navigationTitle("Favourite emoji")
-    }
-
-    @ViewBuilder
-    private func slotRow(_ slot: Int, emoji: [String]) -> some View {
-        if slot < emoji.count {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    Text("Slot \(slot + 1)").font(.headline)
-                    Text(emoji[slot]).font(.largeTitle)
-                }
-                .accessibilityElement(children: .combine)
-                .moveActions(canMoveUp: slot > 0, canMoveDown: slot < emoji.count - 1,
-                             onUp: { model.moveFavouriteEmoji(from: slot, to: slot - 1) },
-                             onDown: { model.moveFavouriteEmoji(from: slot, to: slot + 1) },
-                             onRemove: { model.removeFavouriteEmoji(at: slot) })
-                ReorderButtons(canMoveUp: slot > 0, canMoveDown: slot < emoji.count - 1,
-                               onUp: { model.moveFavouriteEmoji(from: slot, to: slot - 1) },
-                               onDown: { model.moveFavouriteEmoji(from: slot, to: slot + 1) },
-                               onRemove: { model.removeFavouriteEmoji(at: slot) })
-            }
-            .padding(.vertical, 4)
-        } else {
-            Text("Slot \(slot + 1): empty")
-                .frame(minHeight: 44, alignment: .leading)
-        }
+        .toolbar { if emoji.count > 1 { ReorderToggle() } }
     }
 
     private func addSection(_ emoji: [String]) -> some View {

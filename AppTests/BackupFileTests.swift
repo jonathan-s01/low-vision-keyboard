@@ -82,8 +82,29 @@ final class BackupFileTests: XCTestCase {
         var slow = TypingSettings()
         slow.speakLastWordDelay = 99
         XCTAssertEqual(BackupFile.sanitized(slow).speakLastWordDelay, 1)
+        XCTAssertEqual(BackupFile.sanitized(TypingSettings()).savedTextHoldDelay, 0.4)
+        var holdy = TypingSettings()
+        holdy.savedTextHoldDelay = 99
+        XCTAssertEqual(BackupFile.sanitized(holdy).savedTextHoldDelay, 1.5)
+        holdy.savedTextHoldDelay = -1
+        XCTAssertEqual(BackupFile.sanitized(holdy).savedTextHoldDelay, 0.2)
         XCTAssertEqual(result.speech.rate, 1)
         XCTAssertEqual(result.speech.volume, 0)
+    }
+
+    func testAlwaysSpeakKeysAreCleanedOnRestore() {
+        var speech = SpeechSettings()
+        speech.setAlwaysSpeaking(.numbers, true)
+        speech.setAlwaysSpeaking(.delete, true)
+        speech.alwaysSpeakExtraKeys = "@q"
+        let kept = BackupFile.sanitized(speech)
+        XCTAssertEqual(kept.alwaysSpeak, speech.alwaysSpeak)
+        // Only categories and key ids can be chosen. Unknown ids and other selectors are dropped.
+        speech.alwaysSpeak = [.all, .row(1), .keys(["zzz", "@"]), .keys(["zzz"]), .category(.space), .category(.space)]
+        let cleaned = BackupFile.sanitized(speech)
+        XCTAssertEqual(cleaned.alwaysSpeak, [.keys(["@"]), .category(.space)])
+        speech.alwaysSpeak = Array(repeating: KeySelector.category(.number), count: 500)
+        XCTAssertEqual(BackupFile.sanitized(speech).alwaysSpeak, [.category(.number)])
     }
 
     func testClampsListsAndText() {

@@ -7,6 +7,8 @@ struct ThemeEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var session = EditorSession()
+    /// Reordering the changes list. It has its own button, so Done only ever means leaving.
+    @State private var editMode = EditMode.inactive
 
     var body: some View {
         if let theme = model.theme(themeID) {
@@ -38,6 +40,7 @@ struct ThemeEditorView: View {
                     KeyboardBackgroundSection(theme: theme)
                     ChangesSection(theme: theme)
                 }
+                .environment(\.editMode, $editMode)
             }
         }
         .navigationTitle(theme.name)
@@ -64,7 +67,9 @@ struct ThemeEditorView: View {
         let layout = KeyCatalog.layout(page: session.page, context: context) ?? .letters
         return VStack(spacing: 8) {
             pagePicker
-            KeyPreview(theme: theme, layout: layout, spacing: theme.keySpacing,
+            KeyPreview(theme: theme, layout: layout,
+                       lettersLayout: KeyCatalog.layout(page: .letters, context: context) ?? .letters,
+                       spacing: theme.keySpacing,
                        showsNumberRow: typing.showsNumberRow, labelCase: typing.labelCase,
                        selectedIDs: session.selectedIDs(on: session.page, context: context),
                        onToggle: { session.toggle($0, context: context) })

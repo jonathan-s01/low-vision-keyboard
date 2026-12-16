@@ -191,10 +191,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         }
         toolsPage.onReadSentence = { [weak self] in self?.read(all: false) }
         toolsPage.onReadAll = { [weak self] in self?.read(all: true) }
-        toolsPage.onSavedText = { [weak self] in
-            self?.feedback.play(.other)
-            self?.text.show(page: .savedText)
-        }
+        toolsPage.onSavedText = { [weak self] in self?.openSavedText() }
         toolsPage.onTheme = { [weak self] id in self?.chooseTheme(id) }
         choices.onSelect = { [weak self] index in self?.selectChoice(index) }
         choices.onDismiss = { [weak self] in self?.choices.hide() }
@@ -234,6 +231,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         view.backgroundColor = UIColor(theme.keyboardBackground)
         keyGrid.theme = theme
         keyGrid.spacing = theme.keySpacing
+        keyGrid.lettersLayout = letterLayout
         keyGrid.showsNumberRow = typing.showsNumberRow
         keyGrid.labelCase = typing.labelCase
         touches.policy = TouchPolicy(typing)
@@ -285,19 +283,32 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         KeyboardLayout.layout(for: .letters, arrangement: settings.typing.arrangement) ?? .letters
     }
 
-    /// The More, emoji and saved text pages put delete where the letters page has it. The frame
-    /// comes from the same geometry, so it follows the number row, spacing, wide layout and screen.
+    /// The More, emoji and saved text pages put delete, ABC and the globe where the letters page has
+    /// them. The frames come from the same geometry, so they follow the number row, spacing, wide
+    /// layout and screen.
     private func updateDeleteFrames() {
         let typing = settings.typing
-        let frame = PageDeleteKey.frame(layout: letterLayout, size: content.bounds.size, spacing: theme.keySpacing,
+        let frames = PageKeyFrames.make(letters: letterLayout, size: content.bounds.size, spacing: theme.keySpacing,
                                         showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
-        toolsPage.deleteFrame = frame
-        emojiPage.deleteFrame = frame
-        savedPage.deleteFrame = frame
+        toolsPage.keyFrames = frames
+        emojiPage.keyFrames = frames
+        savedPage.keyFrames = frames
+        // The numbers page drops its extra symbol row when the keyboard is too short for it.
+        if text.page == .numbers, let numbers = pageLayout(.numbers) { keyGrid.layout = numbers }
+    }
+
+    /// Letters rows, with the number row if it is on.
+    private var letterRowCount: Int { letterLayout.rows.count + (settings.typing.showsNumberRow ? 1 : 0) }
+
+    private func pageLayout(_ page: KeyboardPage) -> KeyboardLayout? {
+        guard page == .numbers else { return KeyboardLayout.layout(for: page, arrangement: settings.typing.arrangement) }
+        let rowHeight = content.bounds.height / Double(max(letterRowCount, 1))
+        // Before the first layout there is no height yet, so the full page is used.
+        return content.bounds.height > 0 ? KeyboardLayout.numbersLayout(letterRowHeight: rowHeight) : .numbers
     }
 
     private func updateHeight() {
-        let rows = letterLayout.rows.count + (settings.typing.showsNumberRow ? 1 : 0)
+        let rows = letterRowCount
         let total = KeyboardSizing.height(screen: screenSize, fraction: settings.typing.heightFraction,
                                           isPad: traitCollection.userInterfaceIdiom == .pad, rows: rows,
                                           stripShown: settings.typing.showsPreviewStrip)
@@ -321,7 +332,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             shownPage = page
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
-        let layout = KeyboardLayout.layout(for: page, arrangement: settings.typing.arrangement)
+        let layout = pageLayout(page)
+        touches.holdOpensSavedText = page == .letters
         if let layout { keyGrid.layout = layout }
         keyGrid.isHidden = layout == nil
         surface.isHidden = layout == nil
@@ -364,13 +376,17 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             case .page(.tools):
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false,
                              offersLastWord: true)
+            case .page(.numbers) where text.page == .letters:
+                return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false,
+                             offersSavedText: true)
             default:
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false)
             }
         }
         surface.setKeys(infos, spacing: CGFloat(theme.keySpacing),
                         onActivate: { [weak self] placed in self?.touchCommit(placed) },
-                        onSpeakLastWord: { @MainActor @Sendable [weak self] in self?.speakLastWord() })
+                        onSpeakLastWord: { @MainActor @Sendable [weak self] in self?.speakLastWord() },
+                        onOpenSavedText: { @MainActor @Sendable [weak self] in self?.openSavedText() })
     }
 
     private func spokenName(for key: PlacedKey) -> String {
@@ -476,7 +492,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     func touchAnnounce(_ key: PlacedKey) {
         // With direct touch VoiceOver is silent, so exploring always says the key under the finger.
         let directTouch = settings.typing.directTouchWithVoiceOver && UIAccessibility.isVoiceOverRunning
-        guard settings.speech.speaksCharacters || directTouch else { return }
+        let always = settings.speech.alwaysSpeaks(key.key, at: key.position)
+        guard settings.speech.speaksCharacters || directTouch || always else { return }
         speech.speak([Utterance(spokenName(for: key))])
     }
 
@@ -559,6 +576,15 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     func touchSpeakLastWord() {
         speakLastWord()
+    }
+
+    func touchOpenSavedText() {
+        openSavedText()
+    }
+
+    private func openSavedText() {
+        feedback.play(.other)
+        text.show(page: .savedText)
     }
 
     /// Works whether or not speech of words is on. Like all speech, it needs Full Access.

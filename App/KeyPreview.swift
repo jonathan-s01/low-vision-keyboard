@@ -86,6 +86,7 @@ final class KeyPreviewView: UIView {
 struct KeyPreview: UIViewRepresentable {
     var theme: Theme
     var layout: KeyboardLayout
+    var lettersLayout = KeyboardLayout.letters
     var spacing: Double
     var showsNumberRow: Bool
     var labelCase: TypingSettings.LabelCase
@@ -110,6 +111,7 @@ struct KeyPreview: UIViewRepresentable {
         view.onToggle = onToggle
         view.backgroundColor = UIColor(theme.keyboardBackground)
         view.grid.theme = theme
+        view.grid.lettersLayout = lettersLayout
         view.grid.layout = layout
         view.grid.spacing = spacing
         view.grid.showsNumberRow = showsNumberRow

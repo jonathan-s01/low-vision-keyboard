@@ -187,4 +187,5 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
     func touchChoiceCancelled() {}
     func touchGlobe(from view: UIView, event: UIEvent) {}
     func touchSpeakLastWord() {}
+    func touchOpenSavedText() {}
 }

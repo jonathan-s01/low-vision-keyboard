@@ -13,14 +13,16 @@ final class ToolsPageView: UIView {
     var onSavedText: (() -> Void)?
 
     let bar = PageBarView()
-    /// Where the letters page's delete key is. The page keeps clear of it and the bar draws delete there.
-    var deleteFrame: CGRect? {
+    /// Where the letters page has delete, 123 and the globe. The page keeps clear of delete and the bar
+    /// draws all three there.
+    var keyFrames: PageKeyFrames? {
         didSet {
-            guard oldValue != deleteFrame else { return }
-            bar.deleteFrame = deleteFrame
+            guard oldValue != keyFrames else { return }
+            bar.keyFrames = keyFrames
             setNeedsLayout()
         }
     }
+    private var deleteFrame: CGRect? { keyFrames?.delete }
     private let scroll = UIScrollView()
     private var arrows: [KeyButton] = []
     private var moves: [KeyButton] = []
@@ -28,6 +30,7 @@ final class ToolsPageView: UIView {
     private var themeButtons: [KeyButton] = []
     private var repeats: [RepeatAction] = []
     private var theme = Theme.starters[0]
+    private var arrowStyle = Theme.starters[0].base
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -43,6 +46,11 @@ final class ToolsPageView: UIView {
             makeMove("▼", spoken: "move down a line", move: .lineDown, repeats: true,
                      hint: "Moves to the same place in the line below. Lines end at a new line, not where the text wraps."),
         ]
+        // Drawn as symbols, which scale to fit their key, so no arrow is ever clipped like a text glyph.
+        for (button, name) in zip(arrows, ["arrowtriangle.left.fill", "arrowtriangle.right.fill",
+                                           "arrowtriangle.up.fill", "arrowtriangle.down.fill"]) {
+            button.symbolName = name
+        }
         moves = [
             makeMove("◀ Word", spoken: "word left", move: .wordBack, repeats: true),
             makeMove("Word ▶", spoken: "word right", move: .wordForward, repeats: true),
@@ -84,7 +92,7 @@ final class ToolsPageView: UIView {
         bar.apply(theme: theme)
         bar.policy = policy
         repeats.forEach { $0.policy = policy }
-        let arrowStyle = theme.style(forKeyID: "backspace")
+        arrowStyle = theme.style(forKeyID: "backspace")
         for button in arrows + moves + actions { button.apply(arrowStyle, over: theme.keyboardBackground) }
         themeButtons.forEach { $0.removeFromSuperview() }
         themeButtons = themes.map { item in
@@ -115,8 +123,8 @@ final class ToolsPageView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let barHeight = KeyboardSizing.barHeight(content: bounds.height)
-        let visible = bounds.height - barHeight
+        let contentHeight = bar.contentHeight(pageHeight: bounds.height)
+        let visible = contentHeight
         let width = PageDeleteKey.widthBesideDelete(deleteFrame, pageWidth: bounds.width)
         scroll.frame = CGRect(x: 0, y: 0, width: width, height: visible)
         bar.frame = bounds
@@ -125,21 +133,15 @@ final class ToolsPageView: UIView {
         var y = gap
 
         // Like a direction pad: left and right are tall, up and down are stacked between them.
-        // The symbols fill most of each button.
-        let padHeight = max(visible * 0.72, 100)
-        let usable = width - gap * 4
-        let side = usable * 0.3
-        let middle = usable * 0.4
-        let half = (padHeight - gap) / 2
-        func arrow(_ button: KeyButton, _ frame: CGRect) {
+        // The pad is sized to fit the visible room, so it is whole without scrolling.
+        let pad = ArrowPadLayout.make(in: CGSize(width: width, height: visible), gap: gap)
+        let padFrames = pad?.frames ?? [.zero, .zero, .zero, .zero]
+        // arrows are left, right, up, down.
+        for (button, frame) in zip(arrows, padFrames) {
             button.frame = frame
-            button.fontSize = min(frame.height * 0.85, frame.width * 0.85)
+            button.fontSize = ArrowPadLayout.symbolSize(in: frame, labelScale: arrowStyle.fontScale)
         }
-        arrow(arrows[0], CGRect(x: gap, y: y, width: side, height: padHeight))
-        arrow(arrows[2], CGRect(x: gap * 2 + side, y: y, width: middle, height: half))
-        arrow(arrows[3], CGRect(x: gap * 2 + side, y: y + half + gap, width: middle, height: half))
-        arrow(arrows[1], CGRect(x: gap * 3 + side + middle, y: y, width: side, height: padHeight))
-        y += padHeight + gap
+        y = (pad?.bounds.maxY ?? 0) + gap
 
         let moveColumns = width >= 340 ? 4 : 2
         y = place(moves, columns: moveColumns, y: y, height: rowHeight, gap: gap, width: width, fontSize: 18)

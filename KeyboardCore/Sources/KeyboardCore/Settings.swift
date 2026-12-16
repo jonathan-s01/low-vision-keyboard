@@ -47,6 +47,16 @@ public struct FavoriteEmoji: Codable, Hashable, Sendable {
         emoji.remove(at: index)
     }
 
+    /// For List's onMove. `destination` is an insertion point, as in `Array.move(fromOffsets:toOffset:)`.
+    public mutating func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let moving = source.filter { emoji.indices.contains($0) }.sorted()
+        guard !moving.isEmpty else { return }
+        let items = moving.map { emoji[$0] }
+        let before = moving.filter { $0 < destination }.count
+        for index in moving.reversed() { emoji.remove(at: index) }
+        emoji.insert(contentsOf: items, at: min(max(destination - before, 0), emoji.count))
+    }
+
     /// `destination` is the item's final index.
     public mutating func move(from source: Int, to destination: Int) {
         guard emoji.indices.contains(source), emoji.indices.contains(destination) else { return }
@@ -89,6 +99,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var deleteFastDelay = 2.0
     /// How long the More key is held before it says the last word, in seconds.
     public var speakLastWordDelay = 0.25
+    /// How long the 123 key on the letters page is held before it opens the saved text page, in seconds.
+    public var savedTextHoldDelay = 0.4
     public var keySounds = false
     public var haptics = false
 

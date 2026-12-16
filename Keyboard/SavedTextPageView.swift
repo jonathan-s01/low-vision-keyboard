@@ -8,14 +8,16 @@ final class SavedTextPageView: UIView {
     var onSelect: ((SavedText) -> Void)?
 
     let bar = PageBarView()
-    /// Where the letters page's delete key is. The page keeps clear of it and the bar draws delete there.
-    var deleteFrame: CGRect? {
+    /// Where the letters page has delete, 123 and the globe. The page keeps clear of delete and the bar
+    /// draws all three there.
+    var keyFrames: PageKeyFrames? {
         didSet {
-            guard oldValue != deleteFrame else { return }
-            bar.deleteFrame = deleteFrame
+            guard oldValue != keyFrames else { return }
+            bar.keyFrames = keyFrames
             setNeedsLayout()
         }
     }
+    private var deleteFrame: CGRect? { keyFrames?.delete }
     private let scroll = UIScrollView()
     private let emptyLabel = UILabel()
     private var buttons: [KeyButton] = []
@@ -57,9 +59,9 @@ final class SavedTextPageView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let barHeight = KeyboardSizing.barHeight(content: bounds.height)
+        let contentHeight = bar.contentHeight(pageHeight: bounds.height)
         let width = PageDeleteKey.widthBesideDelete(deleteFrame, pageWidth: bounds.width)
-        scroll.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height - barHeight)
+        scroll.frame = CGRect(x: 0, y: 0, width: width, height: contentHeight)
         bar.frame = bounds
         let gap: CGFloat = 8
         let height = max(min(scroll.bounds.height / 3, 80), 60)

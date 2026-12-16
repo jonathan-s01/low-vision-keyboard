@@ -20,6 +20,8 @@ protocol TouchControllerDelegate: AnyObject {
     func touchGlobe(from view: UIView, event: UIEvent)
     /// A hold on the More key: say the last word. Letting go afterwards opens nothing.
     func touchSpeakLastWord()
+    /// A hold on the 123 key of the letters page: open the saved text page.
+    func touchOpenSavedText()
 }
 
 /// Turns raw touches into typing, exploring, swiping, accents and cursor moves.
@@ -60,6 +62,8 @@ final class TouchController {
     var policy = TouchPolicy(TypingSettings())
     /// Off for the small search keyboard, where holds would only get in the way.
     var usesAccentsAndCursor = true
+    /// True only on the letters page, where holding 123 opens saved text.
+    var holdOpensSavedText = false
     var geometryProvider: () -> KeyboardGeometry = { KeyboardGeometry(layout: .letters, size: .zero, spacing: 0) }
 
     private var sessions: [ObjectIdentifier: Session] = [:]
@@ -252,6 +256,8 @@ final class TouchController {
             delay = policy.deleteHoldDelay
         case .page(.tools):
             delay = policy.speakLastWordDelay
+        case .page(.numbers) where holdOpensSavedText:
+            delay = policy.savedTextHoldDelay
         case .space where usesAccentsAndCursor:
             delay = policy.cursorDelay
         case .character where usesAccentsAndCursor && TouchRules.isLetter(key.key) && !accentChoices(for: key).isEmpty:
@@ -280,6 +286,10 @@ final class TouchController {
             session.mode = .held
             session.rest.cancel()
             delegate?.touchSpeakLastWord()
+        case .page(.numbers) where holdOpensSavedText:
+            session.mode = .held
+            session.rest.cancel()
+            delegate?.touchOpenSavedText()
         case .space:
             session.mode = .cursor
             session.cursorAnchor = session.location.x

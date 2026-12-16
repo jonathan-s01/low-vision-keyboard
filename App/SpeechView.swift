@@ -51,6 +51,30 @@ struct SpeechView: View {
             }
 
             Section {
+                ForEach(AlwaysSpeakGroup.allCases, id: \.self) { group in
+                    SettingToggle(title: group.title, detail: group.detail, needsFullAccess: true,
+                                  isOn: alwaysBinding(group))
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Other keys")
+                    TextField("For example @ # q", text: model.binding(\.speech.alwaysSpeakExtraKeys))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .frame(minHeight: 44)
+                        .accessibilityLabel("Other keys to always say")
+                    Text("Type any letters, numbers or symbols. Anything that isn't a key is ignored.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Label("Needs Full Access", systemImage: "key")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Always say these keys")
+            } footer: {
+                Text("These keys are said as you type them, even when \"Say each letter\" is off. Tapping a key to explore it says it too. Deleting says what was removed.")
+            }
+
+            Section {
                 SettingToggle(title: "Direct touch with VoiceOver",
                               detail: "With VoiceOver on, the keyboard gets your touches directly. Slide to hear keys, lift to type. The keyboard says each key itself.",
                               needsFullAccess: true, isOn: model.binding(\.typing.directTouchWithVoiceOver))
@@ -78,6 +102,11 @@ struct SpeechView: View {
             }
         }
         .navigationTitle("Speech")
+    }
+
+    private func alwaysBinding(_ group: AlwaysSpeakGroup) -> Binding<Bool> {
+        Binding(get: { model.settings.speech.isAlwaysSpeaking(group) },
+                set: { on in model.edit { $0.speech.setAlwaysSpeaking(group, on) } })
     }
 
     private func rateWords(_ rate: Double) -> String {

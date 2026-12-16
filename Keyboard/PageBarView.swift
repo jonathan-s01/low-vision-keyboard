@@ -4,9 +4,9 @@ import UIKit
 
 /// Back to letters, delete and next keyboard, for the emoji, saved text and More pages.
 ///
-/// The bar covers the whole page but passes touches through everywhere except its buttons. Back and
-/// next keyboard sit in a strip along the bottom. Delete sits at `deleteFrame`, the place and size of
-/// the letters page's delete key, so muscle memory works. Without a frame it joins the bottom strip.
+/// The bar covers the whole page but passes touches through everywhere except its buttons. Back (ABC),
+/// the globe and delete sit at `keyFrames`: the place and size of the letters page's 123 key, globe and
+/// delete key, so muscle memory works. Without frames they share a strip along the bottom.
 @MainActor
 final class PageBarView: UIView {
     let backButton = KeyButton(title: "ABC", spoken: "letters")
@@ -24,9 +24,16 @@ final class PageBarView: UIView {
         }
     }
 
-    /// In the page's coordinates, which are the bar's own.
-    var deleteFrame: CGRect? {
-        didSet { if oldValue != deleteFrame { setNeedsLayout() } }
+    /// In the page's coordinates, which are the bar's own. Delete, ABC and the globe go where the
+    /// letters page has its delete key, 123 key and globe.
+    var keyFrames: PageKeyFrames? {
+        didSet { if oldValue != keyFrames { setNeedsLayout() } }
+    }
+
+    /// The height of the page above the bottom row, where its own content goes.
+    func contentHeight(pageHeight: CGFloat) -> CGFloat {
+        guard let keyFrames else { return pageHeight - KeyboardSizing.barHeight(content: pageHeight) }
+        return max(min(keyFrames.bottomRow.minY, pageHeight), 0)
     }
 
     private lazy var deleteRepeat = RepeatAction(usesWords: true, onTap: { [weak self] in self?.onDelete?() },
@@ -66,23 +73,33 @@ final class PageBarView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard let frames = keyFrames else {
+            layoutWithoutFrames()
+            return
+        }
+        backButton.frame = frames.back
+        backButton.fontSize = max(min(frames.back.height * 0.45, 28), 18)
+        deleteButton.frame = frames.delete
+        deleteButton.fontSize = max(min(frames.delete.height * 0.62, frames.delete.width * 0.85), 18)
+        if let globe = frames.nextKeyboard {
+            nextKeyboardButton.frame = globe
+        } else {
+            nextKeyboardButton.frame = CGRect(x: frames.back.maxX + 6, y: frames.back.minY,
+                                              width: frames.back.width, height: frames.back.height)
+        }
+        nextKeyboardButton.fontSize = max(min(frames.back.height * 0.45, 28), 18)
+    }
+
+    /// Before the keyboard has a size: back, next keyboard and delete share a strip.
+    private func layoutWithoutFrames() {
         let gap: CGFloat = 6
         let stripHeight = KeyboardSizing.barHeight(content: bounds.height)
         let strip = CGRect(x: 0, y: bounds.height - stripHeight, width: bounds.width, height: stripHeight)
         let height = max(strip.height - gap, 0)
-        var stripButtons: [(KeyButton, CGFloat)] = [(backButton, 2), (nextKeyboardButton, 1)]
-        var stripWidth = bounds.width
-        if let delete = deleteFrame {
-            deleteButton.frame = delete
-            deleteButton.fontSize = max(min(delete.height * 0.62, delete.width * 0.85), 18)
-            // If the delete key reaches down into the strip, the strip stops short of it.
-            if delete.maxY + gap > strip.minY { stripWidth = max(delete.minX - gap / 2, 0) }
-        } else {
-            stripButtons.append((deleteButton, 2))
-        }
+        let stripButtons: [(KeyButton, CGFloat)] = [(backButton, 2), (nextKeyboardButton, 1), (deleteButton, 2)]
         let weights = stripButtons.filter { !$0.0.isHidden }
         let total = weights.reduce(0) { $0 + $1.1 }
-        let usable = stripWidth - gap * CGFloat(weights.count + 1)
+        let usable = bounds.width - gap * CGFloat(weights.count + 1)
         var x = gap
         for (button, weight) in weights {
             let width = usable * weight / max(total, 1)

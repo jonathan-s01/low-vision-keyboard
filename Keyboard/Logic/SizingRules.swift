@@ -26,6 +26,34 @@ enum KeyboardSizing {
     }
 }
 
+/// Where the letters page draws the keys the other pages must not move: delete, the page switch key
+/// at the bottom left (123 on letters, ABC elsewhere), the globe, and the whole bottom row. They
+/// come from the same geometry as the letters page, so the finger finds them in the same place.
+struct PageKeyFrames: Equatable {
+    var delete: CGRect
+    var back: CGRect
+    /// Where the globe sits when iOS asks for one. Taken with the globe shown, so the other keys
+    /// don't move when it appears.
+    var nextKeyboard: CGRect?
+    /// From the top of the bottom row's keys to the bottom of the keyboard.
+    var bottomRow: CGRect
+
+    static func make(letters: KeyboardLayout, size: CGSize, spacing: Double, showsNumberRow: Bool,
+                     numberRowGap: Double) -> PageKeyFrames? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let geometry = KeyboardGeometry(layout: letters, size: size, spacing: spacing,
+                                        showsNumberRow: showsNumberRow, numberRowGap: numberRowGap)
+        func frame(_ id: String) -> CGRect? { geometry.keys.first { $0.key.id == id }?.frame }
+        guard let delete = frame("backspace"), let back = frame("page.numbers") else { return nil }
+        let last = geometry.keys.map(\.position.row).max() ?? 0
+        let bottom = geometry.keys.filter { $0.position.row == last }.map(\.frame)
+        guard let first = bottom.first else { return nil }
+        let row = bottom.reduce(first) { $0.union($1) }
+        return PageKeyFrames(delete: delete, back: back, nextKeyboard: frame("nextKeyboard"),
+                             bottomRow: CGRect(x: 0, y: row.minY, width: size.width, height: size.height - row.minY))
+    }
+}
+
 enum PageDeleteKey {
     /// Where the letters page draws its delete key, in the coordinates of a page the same size as the
     /// key grid. The More, emoji and saved text pages put their delete key exactly here, so the
@@ -67,6 +95,7 @@ struct TouchPolicy: Equatable {
     var deleteRepeatInterval: Double
     var deleteFastDelay: Double
     var speakLastWordDelay: Double
+    var savedTextHoldDelay: Double
 
     init(_ typing: TypingSettings) {
         allowsSwipe = typing.allowsSwipe
@@ -76,6 +105,7 @@ struct TouchPolicy: Equatable {
         deleteRepeatInterval = max(typing.deleteRepeatInterval, 0.03)
         deleteFastDelay = max(typing.deleteFastDelay, 0.2)
         speakLastWordDelay = max(typing.speakLastWordDelay, 0.1)
+        savedTextHoldDelay = max(typing.savedTextHoldDelay, 0.2)
     }
 
     /// Holds start after the rest delay, so resting always means exploring first.
