@@ -50,7 +50,7 @@ extension KeyboardLayout {
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 
-    /// The emoji, saved text and tools pages draw their own grids, so they have no layout here.
+    /// The saved text and tools pages (and the old in-keyboard emoji page) draw their own grids, so they have no layout here.
     public static func layout(for page: KeyboardPage,
                               arrangement: LetterArrangement = .qwerty) -> KeyboardLayout? {
         switch page {
@@ -90,7 +90,8 @@ extension KeyboardLayout {
     public static let moreLabel = "✥"
     public static let moreSymbolName = "arrow.up.and.down.and.arrow.left.and.right"
 
-    /// 123 or ABC, the globe when iOS asks for one, emoji, space, More and return.
+    /// 123 or ABC, the globe when iOS asks for one, space, More and return. Emoji has its own keyboard,
+    /// so there is no emoji key and its width went to the space bar.
     /// The globe is hidden by the keyboard unless `needsInputModeSwitchKey` is true, and its width
     /// then goes to the space bar. Return is as wide as the 123 key.
     private static func bottomRow(switchTo page: KeyboardPage, label: String,
@@ -99,9 +100,8 @@ extension KeyboardLayout {
             pageKey(page, label: label, spoken: spoken, width: 1.5),
             Key(id: "nextKeyboard", label: "🌐", spokenName: "next keyboard",
                 action: .nextKeyboard, category: .action, width: 1.25),
-            pageKey(.emoji, label: "☺", spoken: "emoji", width: 1.25),
             Key(id: "space", label: "space", spokenName: "space", action: .space,
-                category: .space, width: 3.25),
+                category: .space, width: 4.5),
             pageKey(.tools, label: moreLabel, spoken: "more", width: 1.25),
             Key(id: "return", label: "⏎", spokenName: "return", action: .returnKey,
                 category: .action, width: 1.5),

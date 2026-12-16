@@ -20,13 +20,13 @@ struct GeometryTests {
         }
     }
 
-    @Test func moreKeyIsAsNarrowAsEmojiAndSpaceTakesTheRest() {
+    @Test func moreKeyIsNarrowAndSpaceTakesTheRest() {
         for hidden in [Set<String>(), ["nextKeyboard"]] {
             let geometry = KeyboardGeometry(layout: .letters, size: size, spacing: 4, hidden: hidden)
             func frame(_ id: String) -> CGRect { geometry.keys.first { $0.key.id == id }!.frame }
-            #expect(abs(frame("page.tools").width - frame("page.emoji").width) < 0.001)
+            #expect(geometry.keys.contains { $0.key.id == "page.emoji" } == false)
             #expect(frame("page.tools").width < frame("return").width)
-            #expect(frame("space").width > frame("page.tools").width * 2.5)
+            #expect(frame("space").width > frame("page.tools").width * 3)
             #expect(geometry.keys.first { $0.key.id == "page.tools" }?.key.spokenName == "more")
         }
         let rowWidth = KeyboardLayout.letters.rows.last!.reduce(0) { $0 + $1.width }
@@ -130,7 +130,7 @@ struct PageAlignmentTests {
                 #expect(frame(geometry, "backspace") == frame(letters, "backspace"))
                 // 123 on letters, ABC on the other pages: the bottom left key.
                 #expect(frame(geometry, "page.letters") == frame(letters, "page.numbers"))
-                for id in ["page.emoji", "space", "page.tools", "return"] {
+                for id in ["space", "page.tools", "return"] {
                     #expect(frame(geometry, id) == frame(letters, id))
                 }
                 if !item.hidden.contains("nextKeyboard") {
@@ -228,7 +228,7 @@ struct PageAlignmentTests {
     @Test func everyOldKeyIDIsStillOnItsPage() {
         let oldNumbers = Array("1234567890-/:;()$&@\".,?!'").map(String.init) + ["page.symbols", "backspace"]
         let oldSymbols = Array("[]{}#%^*+=_\\|~<>€£¥•.,?!'").map(String.init) + ["page.numbers", "backspace"]
-        let bottom = ["page.letters", "nextKeyboard", "page.emoji", "space", "page.tools", "return"]
+        let bottom = ["page.letters", "nextKeyboard", "space", "page.tools", "return"]
         let numbers = Set(KeyboardLayout.numbers.rows.flatMap { $0 }.map(\.id))
         let symbols = Set(KeyboardLayout.symbols.rows.flatMap { $0 }.map(\.id))
         #expect(Set(oldNumbers + bottom).isSubset(of: numbers))
