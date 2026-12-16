@@ -10,7 +10,51 @@ import Testing
     favorites.remove(at: 9)
     for number in 4...20 { favorites.add("\(number)") }
     #expect(favorites.emoji.count == FavoriteEmoji.capacity)
-    #expect(FavoriteEmoji().emoji.count == FavoriteEmoji.capacity)
+    #expect(FavoriteEmoji().emoji.count == 10)
+    #expect(FavoriteEmoji.capacity == 20)
+}
+
+@Test func favouritesSavedWithTheOldLimitOfTenStillLoadAndCanGrow() throws {
+    var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(KeyboardSettings())) as! [String: Any]
+    let ten = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+    old["favoriteEmoji"] = ten
+    var typing = old["typing"] as! [String: Any]
+    typing.removeValue(forKey: "emojiSearchSize")
+    old["typing"] = typing
+    let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: old))
+    #expect(loaded.favoriteEmoji.emoji == ten)
+    #expect(loaded.typing.emojiSearchSize == TypingSettings().emojiSearchSize)
+    #expect(loaded.typing.emojiSearchSize < loaded.typing.emojiSize)
+    var grown = loaded.favoriteEmoji
+    for number in 10..<30 { grown.add("e\(number)") }
+    #expect(grown.emoji.count == 20)
+}
+
+@Test func recentEmojiGoNewestFirstWithoutRepeatsAndStayWithinTheLimit() {
+    var recents = RecentEmoji()
+    for item in ["a", "b", "c", "a"] { recents.use(item) }
+    #expect(recents.emoji == ["a", "c", "b"])
+    for number in 0..<50 { recents.use("e\(number)") }
+    #expect(recents.emoji.count == RecentEmoji.capacity)
+    #expect(recents.emoji.first == "e49")
+    recents.use("")
+    #expect(recents.emoji.count == RecentEmoji.capacity)
+    #expect(RecentEmoji(["x", "y"]).emoji == ["x", "y"])
+}
+
+@Test func recentEmojiSurviveSavingAndNeverTouchFavourites() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let store = RecentEmojiStore(fileURL: url)
+    #expect(store.load().emoji.isEmpty)
+    let favourites = FavoriteEmoji()
+    var recents = RecentEmoji()
+    recents.use("🐶")
+    try store.save(recents)
+    #expect(store.load() == recents)
+    #expect(favourites == FavoriteEmoji())
+    try Data("broken".utf8).write(to: url)
+    #expect(store.load().emoji.isEmpty)
 }
 
 @Test func settingsSurviveSaving() throws {

@@ -76,6 +76,35 @@ public enum CursorMovement {
         return String(word.reversed())
     }
 
+    /// The word the cursor is in or touching: the letters before it joined to the letters after it.
+    /// When the cursor sits in a gap, it is the last word before the gap, or else the next one.
+    /// Uses the same word characters as the word moves and word delete.
+    public static func wordAtCursor(before: String, after: String) -> String {
+        let head = String(Array(before).reversed().prefix(while: isWordCharacter).reversed())
+        let tail = String(Array(after).prefix(while: isWordCharacter))
+        if !(head + tail).isEmpty { return head + tail }
+        let previous = lastWord(in: before)
+        if !previous.isEmpty { return previous }
+        let upcoming = Array(after).drop { !isWordCharacter($0) }.prefix(while: isWordCharacter)
+        return String(upcoming)
+    }
+
+    /// The sentence the cursor is in. A cursor right after a sentence's closing mark belongs to that
+    /// sentence, and one after the space that follows belongs to the next, as in reading aloud.
+    public static func sentenceAtCursor(before: String, after: String) -> String {
+        let text = before + after
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
+        let position = before.count
+        var spans: [(start: Int, end: Int, text: String)] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, enclosing, _ in
+            guard let sentence else { return }
+            spans.append((text.distance(from: text.startIndex, to: enclosing.lowerBound),
+                          text.distance(from: text.startIndex, to: enclosing.upperBound), sentence))
+        }
+        let chosen = spans.first { position >= $0.start && position < $0.end } ?? spans.last
+        return (chosen?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private static func isWordCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber || character == "'" || character == "’"
     }

@@ -6,6 +6,12 @@ public struct PlacedKey: Hashable, Sendable {
     public let key: Key
     public let position: KeyPosition
     public let frame: CGRect
+
+    public init(key: Key, position: KeyPosition, frame: CGRect) {
+        self.key = key
+        self.position = position
+        self.frame = frame
+    }
 }
 
 /// Turns a layout into key frames. The keyboard and the app's preview share it, so they match.
@@ -17,6 +23,14 @@ public struct KeyboardGeometry: Hashable, Sendable {
     public let keys: [PlacedKey]
     /// The middle of the gap under the number row, or nil when there is no number row or no gap.
     public let dividerY: Double?
+
+    /// A geometry with frames chosen by the caller, such as the search keyboard that borrows
+    /// the letters page's frames.
+    public init(size: CGSize, keys: [PlacedKey], dividerY: Double? = nil) {
+        self.size = size
+        self.keys = keys
+        self.dividerY = dividerY
+    }
 
     /// - Parameter hidden: ids to leave out. Their width goes to the space bar, and the
     ///   other keys keep their theme positions.

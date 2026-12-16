@@ -56,6 +56,9 @@ public final class KeyGridView: UIView {
     /// What VoiceOver calls the return key, such as "Send". The key itself always draws ⏎.
     public var returnLabel: String? { didSet { refresh(oldValue != returnLabel) } }
 
+    /// Replaces the layout-based geometry, for grids whose frames come from somewhere else.
+    public var geometryOverride: ((CGSize) -> KeyboardGeometry)? { didSet { refresh(true) } }
+
     public private(set) var geometry = KeyboardGeometry(layout: .letters, size: .zero, spacing: 4)
 
     public override init(frame: CGRect) {
@@ -81,6 +84,10 @@ public final class KeyGridView: UIView {
     }
 
     private func updateGeometry() {
+        if let geometryOverride {
+            geometry = geometryOverride(bounds.size)
+            return
+        }
         geometry = KeyboardGeometry(layout: layout, size: bounds.size, spacing: spacing,
                                     showsNumberRow: showsNumberRow, hidden: hiddenKeyIDs,
                                     numberRowGap: theme.numberRowGap, matching: lettersLayout)

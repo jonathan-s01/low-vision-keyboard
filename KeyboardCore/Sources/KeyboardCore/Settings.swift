@@ -15,9 +15,10 @@ public struct SavedText: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// Ten emoji in an order that only the person changes.
+/// Up to twenty emoji, in two rows of ten, in an order that only the person changes. Files saved
+/// when the limit was ten still load unchanged.
 public struct FavoriteEmoji: Codable, Hashable, Sendable {
-    public static let capacity = 10
+    public static let capacity = 20
     public private(set) var emoji: [String]
 
     public init(_ emoji: [String] = ["😀", "😂", "❤️", "👍", "🙏", "😊", "🎉", "😢", "🤔", "👋"]) {
@@ -92,7 +93,12 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var directTouchWithVoiceOver = false
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
+    /// The emoji keyboard's own height, as a share of the screen's height, from 0.25 to 0.6.
+    public var emojiKeyboardHeightFraction = 0.4
+    /// Emoji size on the emoji page.
     public var emojiSize = 44.0
+    /// Emoji size in the search results, smaller so more of them show above the search keys.
+    public var emojiSearchSize = 32.0
     public var deleteRepeatDelay = 0.5
     public var deleteRepeatInterval = 0.12
     /// How long delete is held, counted from the first touch, before it deletes a word at a time.

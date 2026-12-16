@@ -77,3 +77,38 @@ struct CursorTests {
         #expect(CursorMovement.lastWord(in: "") == "")
     }
 }
+
+struct WordAndSentenceAtCursorTests {
+    @Test func previousAndNextWordMovesUseTheDeleteWordRules() {
+        // Without line breaks, passing a word backwards covers exactly what word delete removes.
+        for before in ["say don't, ", "hello", "hello  ", "a, b", "  ", "it’s fine. ", "x!!"] {
+            #expect(CursorMovement.passedText(for: .wordBack, before: before, after: "") == DeleteRules.wordSpan(before: before),
+                    "\(before)")
+        }
+        // Forwards is the mirror: spaces and punctuation first, then one word.
+        #expect(CursorMovement.passedText(for: .wordForward, before: "", after: "  , it's here") == "  , it's")
+        #expect(CursorMovement.passedText(for: .wordForward, before: "", after: "") == "")
+        #expect(CursorMovement.passedText(for: .wordBack, before: "", after: "x") == "")
+    }
+
+    @Test func findsTheWordAtTheCursor() {
+        #expect(CursorMovement.wordAtCursor(before: "say hel", after: "lo there") == "hello")
+        #expect(CursorMovement.wordAtCursor(before: "say hello", after: " there") == "hello")
+        #expect(CursorMovement.wordAtCursor(before: "say ", after: "hello") == "hello")
+        #expect(CursorMovement.wordAtCursor(before: "say hello, ", after: " there") == "hello")
+        #expect(CursorMovement.wordAtCursor(before: "", after: "  go on") == "go")
+        #expect(CursorMovement.wordAtCursor(before: "", after: "") == "")
+        #expect(CursorMovement.wordAtCursor(before: "?! ", after: "") == "")
+    }
+
+    @Test func findsTheSentenceAtTheCursor() {
+        let text = "First one. Second one? Third"
+        #expect(CursorMovement.sentenceAtCursor(before: "First", after: " one. Second one? Third") == "First one.")
+        #expect(CursorMovement.sentenceAtCursor(before: "First one.", after: " Second one? Third") == "First one.")
+        #expect(CursorMovement.sentenceAtCursor(before: "First one. ", after: "Second one? Third") == "Second one?")
+        #expect(CursorMovement.sentenceAtCursor(before: "First one. Second one? Th", after: "ird") == "Third")
+        #expect(CursorMovement.sentenceAtCursor(before: text, after: "") == "Third")
+        #expect(CursorMovement.sentenceAtCursor(before: "", after: "") == "")
+        #expect(CursorMovement.sentenceAtCursor(before: "  ", after: "\n") == "")
+    }
+}
