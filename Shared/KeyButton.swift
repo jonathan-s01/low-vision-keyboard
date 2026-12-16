@@ -18,6 +18,8 @@ final class KeyButton: UIControl {
         }
     }
     var fontSize: CGFloat = 28 { didSet { restyle() } }
+    /// Lets a title use two lines, for narrow buttons such as the column above delete.
+    var allowsTwoLines = false { didSet { label.numberOfLines = allowsTwoLines ? 2 : 1 } }
     /// Draws with the colours swapped, like a pressed key.
     var isEmphasised = false { didSet { restyle() } }
 

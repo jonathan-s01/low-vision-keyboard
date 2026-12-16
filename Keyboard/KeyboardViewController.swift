@@ -2,23 +2,31 @@ import KeyboardCore
 import KeyboardUI
 import UIKit
 
-/// Keeps every subview the size of itself.
+/// Lays out the pages. The key grid and its touch surface sit under the preview strip. The other pages
+/// cover the strip's room too, so the strip never shows as a thick bar behind them.
 private final class FillView: UIView {
     var onLayout: (() -> Void)?
+    /// The height of the preview strip above the key grid, in this view's own coordinates.
+    var topInset: CGFloat = 0 {
+        didSet { if oldValue != topInset { setNeedsLayout() } }
+    }
+    /// Views that cover everything, including the strip's room.
+    var fullBleed: [UIView] = []
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        for view in subviews { view.frame = bounds }
+        let inset = CGRect(x: 0, y: topInset, width: bounds.width, height: max(bounds.height - topInset, 0))
+        for view in subviews { view.frame = fullBleed.contains { $0 === view } ? bounds : inset }
         onLayout?()
     }
+
+    /// The room the letters page has.
+    var lettersSize: CGSize { CGSize(width: bounds.width, height: max(bounds.height - topInset, 0)) }
 }
 
 final class KeyboardViewController: UIInputViewController, TouchControllerDelegate {
     private var settings = KeyboardSettings()
     private var theme = Theme.starters[0]
-    private var emojiSections: [EmojiSection] = []
-    private var emojiLoaded = false
-    private var emojiLoading = false
     private var lexiconRequested = false
     private var themeOverride: (active: UUID?, dark: UUID?) = (nil, nil)
     private var cachedNeighbors: (key: [String], map: [Character: Set<Character>])?
@@ -33,7 +41,6 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private let content = FillView()
     private let keyGrid = KeyGridView()
     private let surface = TouchSurfaceView()
-    private let emojiPage = EmojiPageView()
     private let savedPage = SavedTextPageView()
     private let toolsPage = ToolsPageView()
     private let popup = KeyPopupView()
@@ -49,11 +56,12 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        [strip, content].forEach {
+        [content, strip].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
-        [keyGrid, surface, emojiPage, savedPage, toolsPage, choices].forEach(content.addSubview)
+        [keyGrid, surface, savedPage, toolsPage, choices].forEach(content.addSubview)
+        content.fullBleed = [savedPage, toolsPage]
         // The bubble lives above the strip and the keys, not inside `content`, which resizes every
         // subview to fill itself. That used to stretch the bubble over the whole keyboard.
         view.addSubview(popup)
@@ -67,7 +75,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             strip.topAnchor.constraint(equalTo: view.topAnchor),
             strip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             strip.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            content.topAnchor.constraint(equalTo: strip.bottomAnchor),
+            content.topAnchor.constraint(equalTo: view.topAnchor),
             content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -129,10 +137,6 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         words.unload()
-        emojiSections = []
-        emojiLoaded = false
-        emojiLoading = false
-        reloadEmoji()
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
@@ -153,7 +157,6 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         speech.stop()
         choices.hide()
         surface.hideTrail()
-        emojiPage.cancelTimers()
         savedPage.cancelTimers()
         toolsPage.cancelTimers()
         popup.hide()
@@ -179,31 +182,25 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             feedback.play(.letter)
             if text.correction != nil { text.restoreOriginal() } else { text.chooseAlternative(at: index) }
         }
-        emojiPage.onSpeak = { [weak self] word in
-            guard self?.settings.speech.speaksCharacters == true else { return }
-            self?.speech.speak([Utterance(word)])
-        }
         text.onEdge = { [weak self] in self?.reachedEdge() }
         text.onRepeatDeleted = { [weak self] in self?.feedback.play(.delete) }
         toolsPage.onMove = { [weak self] move, repeating in
             self?.feedback.play(.other)
             self?.text.move(move, repeating: repeating)
         }
-        toolsPage.onReadSentence = { [weak self] in self?.read(all: false) }
+        toolsPage.onSpeakWord = { [weak self] in self?.speakWordAtCursor() }
+        toolsPage.onSpeakSentence = { [weak self] in self?.speakSentenceAtCursor() }
+        toolsPage.onPaste = { [weak self] in self?.pasteFromClipboard() }
         toolsPage.onReadAll = { [weak self] in self?.read(all: true) }
         toolsPage.onSavedText = { [weak self] in self?.openSavedText() }
         toolsPage.onTheme = { [weak self] id in self?.chooseTheme(id) }
         choices.onSelect = { [weak self] index in self?.selectChoice(index) }
         choices.onDismiss = { [weak self] in self?.choices.hide() }
-        emojiPage.onEmoji = { [weak self] item in
-            self?.feedback.play(.letter)
-            self?.text.insertItem(item.text, name: item.name)
-        }
         savedPage.onSelect = { [weak self] item in
             self?.feedback.play(.letter)
             self?.text.insertItem(item.text, name: item.name)
         }
-        for bar in [emojiPage.bar, savedPage.bar, toolsPage.bar] {
+        for bar in [savedPage.bar, toolsPage.bar] {
             bar.onBack = { [weak self] in self?.text.show(page: .letters) }
             bar.onDelete = { [weak self] in
                 self?.feedback.play(.delete)
@@ -243,34 +240,13 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         feedback.vibrates = typing.haptics
         feedback.hasFullAccess = hasFullAccess
         strip.apply(theme: theme)
-        strip.isHidden = !typing.showsPreviewStrip
-        for bar in [emojiPage.bar, savedPage.bar, toolsPage.bar] { bar.policy = TouchPolicy(typing) }
-        reloadEmoji()
+        for bar in [savedPage.bar, toolsPage.bar] { bar.policy = TouchPolicy(typing) }
         savedPage.configure(items: settings.savedText, theme: theme)
         toolsPage.configure(themes: settings.themes, currentID: theme.id, theme: theme, policy: TouchPolicy(typing))
         cachedNeighbors = nil
         updateHeight()
         content.setNeedsLayout()
         refreshState()
-    }
-
-    private func reloadEmoji() {
-        let sections = EmojiRules.sections(favourites: settings.favoriteEmoji.emoji, categories: emojiSections)
-        emojiPage.configure(sections: sections, theme: theme, emojiSize: settings.typing.emojiSize,
-                            typing: settings.typing)
-    }
-
-    /// The emoji list loads the first time the emoji page opens, away from the main thread.
-    private func ensureEmojiLoaded() {
-        guard !emojiLoaded, !emojiLoading else { return }
-        emojiLoading = true
-        EmojiSource.load { [weak self] sections in
-            guard let self, emojiLoading else { return }
-            emojiSections = sections
-            emojiLoaded = true
-            emojiLoading = false
-            reloadEmoji()
-        }
     }
 
     private var screenSize: CGSize {
@@ -283,15 +259,15 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         KeyboardLayout.layout(for: .letters, arrangement: settings.typing.arrangement) ?? .letters
     }
 
-    /// The More, emoji and saved text pages put delete, ABC and the globe where the letters page has
+    /// The More and saved text pages put delete, ABC and the globe where the letters page has
     /// them. The frames come from the same geometry, so they follow the number row, spacing, wide
-    /// layout and screen.
+    /// layout and screen. The pages also cover the strip's room, so the frames are anchored to the bottom.
     private func updateDeleteFrames() {
         let typing = settings.typing
-        let frames = PageKeyFrames.make(letters: letterLayout, size: content.bounds.size, spacing: theme.keySpacing,
-                                        showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
+        let frames = PageKeyFrames.make(letters: letterLayout, size: content.lettersSize, spacing: theme.keySpacing,
+                                        showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap,
+                                        pageHeight: content.bounds.height)
         toolsPage.keyFrames = frames
-        emojiPage.keyFrames = frames
         savedPage.keyFrames = frames
         // The numbers page drops its extra symbol row when the keyboard is too short for it.
         if text.page == .numbers, let numbers = pageLayout(.numbers) { keyGrid.layout = numbers }
@@ -302,9 +278,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     private func pageLayout(_ page: KeyboardPage) -> KeyboardLayout? {
         guard page == .numbers else { return KeyboardLayout.layout(for: page, arrangement: settings.typing.arrangement) }
-        let rowHeight = content.bounds.height / Double(max(letterRowCount, 1))
+        let rowHeight = content.lettersSize.height / Double(max(letterRowCount, 1))
         // Before the first layout there is no height yet, so the full page is used.
-        return content.bounds.height > 0 ? KeyboardLayout.numbersLayout(letterRowHeight: rowHeight) : .numbers
+        return content.lettersSize.height > 0 ? KeyboardLayout.numbersLayout(letterRowHeight: rowHeight) : .numbers
     }
 
     private func updateHeight() {
@@ -313,8 +289,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                                           isPad: traitCollection.userInterfaceIdiom == .pad, rows: rows,
                                           stripShown: settings.typing.showsPreviewStrip)
         heightConstraint?.constant = total
-        stripHeightConstraint?.constant = KeyboardSizing.stripHeight(total: total,
-                                                                     shown: settings.typing.showsPreviewStrip)
+        let stripHeight = KeyboardSizing.stripHeight(total: total, shown: settings.typing.showsPreviewStrip)
+        stripHeightConstraint?.constant = stripHeight
+        content.topInset = stripHeight
     }
 
     // MARK: State
@@ -324,11 +301,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         if page != shownPage {
             touches.cancelAll()
             choices.hide()
-            emojiPage.cancelTimers()
             savedPage.cancelTimers()
             toolsPage.cancelTimers()
             popup.hide()
-            if page == .emoji { ensureEmojiLoaded() }
             shownPage = page
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
@@ -337,11 +312,15 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         if let layout { keyGrid.layout = layout }
         keyGrid.isHidden = layout == nil
         surface.isHidden = layout == nil
-        emojiPage.isHidden = page != .emoji
         savedPage.isHidden = page != .savedText
         toolsPage.isHidden = page != .tools
+        if page != .tools { toolsPage.resetToTools() }
+        // The strip belongs to the letters page. The other pages use its room.
+        strip.isHidden = !settings.typing.showsPreviewStrip || layout == nil
         keyGrid.hiddenKeyIDs = needsInputModeSwitchKey ? [] : ["nextKeyboard"]
-        for bar in [emojiPage.bar, savedPage.bar, toolsPage.bar] { bar.showsNextKeyboard = needsInputModeSwitchKey }
+        for bar in [savedPage.bar, toolsPage.bar] { bar.showsNextKeyboard = needsInputModeSwitchKey }
+        toolsPage.showsNextKeyboard = needsInputModeSwitchKey
+        toolsPage.canPaste = hasFullAccess
         keyGrid.returnLabel = ReturnKeyLabel.spokenName(for: textDocumentProxy.returnKeyType)
         switch text.shift.mode {
         case .off: keyGrid.shiftState = .off
@@ -384,7 +363,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             }
         }
         surface.setKeys(infos, spacing: CGFloat(theme.keySpacing),
-                        onActivate: { [weak self] placed in self?.touchCommit(placed) },
+                        onActivate: { [weak self] placed in self?.touches.accessibilityActivated(placed) },
                         onSpeakLastWord: { @MainActor @Sendable [weak self] in self?.speakLastWord() },
                         onOpenSavedText: { @MainActor @Sendable [weak self] in self?.openSavedText() })
     }
@@ -420,6 +399,29 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         }
         isReading = true
         speech.speak([Utterance(body)], force: true)
+    }
+
+    /// Speaks the word or sentence at the cursor, whether or not speech of words is on. Needs Full Access.
+    private func speakWordAtCursor() {
+        feedback.play(.other)
+        let word = text.wordAtCursor()
+        speech.speak([Utterance(word.isEmpty ? "no word" : word)], force: true)
+    }
+
+    private func speakSentenceAtCursor() {
+        feedback.play(.other)
+        let sentence = text.sentenceAtCursor()
+        speech.speak([Utterance(sentence.isEmpty ? "no sentence" : sentence)], force: true)
+    }
+
+    /// Types what is on the clipboard. Keyboards can only read it with Full Access.
+    private func pasteFromClipboard() {
+        feedback.play(.letter)
+        guard hasFullAccess, let pasted = UIPasteboard.general.string, !pasted.isEmpty else {
+            speech.speak([Utterance(hasFullAccess ? "nothing to paste" : "paste needs full access")], force: true)
+            return
+        }
+        text.insertItem(pasted, name: "pasted text")
     }
 
     /// Applies the look at once. With Full Access it is saved by changing only that one id in a
@@ -510,7 +512,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     /// Delete or a cursor move hit the start or end of the text: stop repeating, buzz once.
     private func reachedEdge() {
         touches.stopRepeating()
-        for bar in [emojiPage.bar, savedPage.bar, toolsPage.bar] { bar.stopRepeating() }
+        for bar in [savedPage.bar, toolsPage.bar] { bar.stopRepeating() }
         toolsPage.stopRepeating()
         feedback.play(.end)
     }

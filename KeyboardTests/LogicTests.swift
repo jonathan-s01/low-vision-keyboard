@@ -376,53 +376,107 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(PageKeyFrames.make(letters: .letters, size: .zero, spacing: 4, showsNumberRow: false, numberRowGap: 0))
     }
 
-    func testArrowPadFitsInsideTheVisibleRoomAtEverySize() {
-        let widths: [CGFloat] = [240, 280, 330, 394, 600, 900, 1100]
-        let heights: [CGFloat] = [60, 87, 120, 160, 239, 300, 420]
-        for width in widths {
-            for height in heights {
-                guard let pad = ArrowPadLayout.make(in: CGSize(width: width, height: height)) else {
-                    XCTFail("no pad at \(width) x \(height)")
-                    continue
-                }
-                let room = CGRect(x: 0, y: 0, width: width, height: height)
-                for frame in pad.frames {
+    /// Phone, small phone, landscape phone and iPad pages, with and without the strip's extra room.
+    private let toolsCases: [(page: CGSize, letters: CGSize)] = [
+        (CGSize(width: 430, height: 341), CGSize(width: 430, height: 287)),
+        (CGSize(width: 375, height: 260), CGSize(width: 375, height: 216)),
+        (CGSize(width: 852, height: 200), CGSize(width: 852, height: 160)),
+        (CGSize(width: 1024, height: 360), CGSize(width: 1024, height: 300)),
+        (CGSize(width: 820, height: 480), CGSize(width: 820, height: 480)),
+    ]
+
+    func testToolsPageKeepsEverythingInsideTheRoomAndClearOfDeleteAtEverySize() {
+        for (page, letters) in toolsCases {
+            for showsGlobe in [false, true] {
+                let frames = PageKeyFrames.make(letters: .letters, size: letters, spacing: 4, showsNumberRow: false,
+                                                numberRowGap: 0, pageHeight: page.height)!
+                let layout = ToolsPageLayout.make(page: page, frames: frames, showsNextKeyboard: showsGlobe)
+                let room = CGRect(origin: .zero, size: page)
+                XCTAssertEqual(layout.pad.count, 6)
+                XCTAssertEqual(layout.utility.count, 3)
+                XCTAssertEqual(layout.speak.count, 2)
+                XCTAssertEqual(layout.bottom.count, 3)
+                for frame in layout.pad + layout.utility + layout.speak + layout.bottom {
+                    XCTAssertGreaterThan(frame.width, 10, "\(page)")
+                    XCTAssertGreaterThan(frame.height, 10, "\(page)")
                     XCTAssertTrue(room.contains(frame), "\(frame) outside \(room)")
-                    XCTAssertGreaterThan(frame.width, 10)
-                    XCTAssertGreaterThan(frame.height, 10)
+                    // Nothing covers delete, ABC or the globe.
+                    for key in [frames.delete, frames.back] + (showsGlobe ? [frames.nextKeyboard].compactMap { $0 } : []) {
+                        XCTAssertFalse(frame.intersects(key), "\(frame) over \(key) at \(page)")
+                    }
                 }
-                // Up and down are whole keys of the same size, stacked between left and right.
-                XCTAssertEqual(pad.up.width, pad.down.width)
-                XCTAssertEqual(pad.up.height, pad.down.height)
-                XCTAssertEqual(pad.left.height, pad.up.height * 2 + 8, accuracy: 0.001)
-                XCTAssertLessThan(pad.left.maxX, pad.up.minX)
-                XCTAssertLessThan(pad.up.maxX, pad.right.minX)
-                XCTAssertLessThan(pad.up.maxY, pad.down.minY)
-                // Centred.
-                XCTAssertEqual(pad.bounds.midX, width / 2, accuracy: 0.001)
-                XCTAssertLessThanOrEqual(pad.up.height, ArrowPadLayout.maxCellHeight)
+                // The pad fits the visible room whole whenever the layout doesn't scroll.
+                if layout.contentHeight <= layout.visible.height + 0.5 {
+                    for frame in layout.pad + layout.utility { XCTAssertTrue(layout.visible.contains(frame)) }
+                } else {
+                    for frame in layout.pad { XCTAssertTrue(layout.visible.contains(frame), "pad is cut off at \(page)") }
+                }
+                // Six equal pad keys, in two rows of three.
+                XCTAssertEqual(Set(layout.pad.map(\.size)).count, 1)
+                XCTAssertEqual(Set(layout.pad.map(\.minY)).count, 2)
+                XCTAssertEqual(layout.pad[0].minX, layout.pad[3].minX)
+                XCTAssertEqual(layout.pad[1].minX, layout.pad[4].minX)
+                XCTAssertLessThan(layout.pad[0].maxX, layout.pad[1].minX)
+                XCTAssertLessThan(layout.pad[1].maxX, layout.pad[2].minX)
+                XCTAssertLessThanOrEqual(layout.pad[0].height, ToolsPageLayout.maxKeyHeight)
+                // The speak buttons are in the column above delete, the bottom ones to the right of ABC.
+                for frame in layout.speak {
+                    XCTAssertEqual(frame.minX, frames.delete.minX)
+                    XCTAssertLessThanOrEqual(frame.maxY, frames.delete.minY)
+                }
+                XCTAssertGreaterThanOrEqual(layout.bottom[0].minX, frames.back.maxX)
+                XCTAssertEqual(layout.bottom[0].minY, frames.back.minY)
+                XCTAssertEqual(layout.bottom[0].height, frames.back.height)
             }
         }
-        XCTAssertNil(ArrowPadLayout.make(in: .zero))
+        XCTAssertEqual(ToolsPageLayout.make(page: .zero, frames: nil, showsNextKeyboard: false), ToolsPageLayout())
     }
 
-    func testArrowPadIsSmallerThanTheOldOneButTheSymbolsStayLarge() {
-        // An iPhone 15 Pro Max page: about 330 wide and 240 tall above the bottom row.
-        let pad = ArrowPadLayout.make(in: CGSize(width: 330, height: 240))!
-        XCTAssertLessThan(pad.bounds.height, 240 * 0.72)
-        let symbol = ArrowPadLayout.symbolSize(in: pad.up, labelScale: 1)
-        XCTAssertGreaterThan(symbol, 28)
-        // Whatever the theme's label size, the symbol stays inside its key.
+    func testToolsPageKeysAreComfortableUnlessItScrolls() {
+        for (page, letters) in toolsCases {
+            let frames = PageKeyFrames.make(letters: .letters, size: letters, spacing: 4, showsNumberRow: false,
+                                            numberRowGap: 0, pageHeight: page.height)!
+            let layout = ToolsPageLayout.make(page: page, frames: frames, showsNextKeyboard: false)
+            if layout.contentHeight <= layout.visible.height + 0.5 {
+                XCTAssertGreaterThanOrEqual(layout.pad[0].height, ToolsPageLayout.comfortableKeyHeight)
+                XCTAssertGreaterThanOrEqual(layout.utility[0].height, ToolsPageLayout.comfortableKeyHeight)
+            } else {
+                XCTAssertGreaterThanOrEqual(layout.utility[0].height, ToolsPageLayout.comfortableKeyHeight)
+            }
+        }
+        // A normal phone needs no scrolling at all.
+        let frames = PageKeyFrames.make(letters: .letters, size: CGSize(width: 430, height: 287), spacing: 4,
+                                        showsNumberRow: false, numberRowGap: 0, pageHeight: 341)!
+        let layout = ToolsPageLayout.make(page: CGSize(width: 430, height: 341), frames: frames, showsNextKeyboard: true)
+        XCTAssertEqual(layout.contentHeight, layout.visible.height, accuracy: 0.5)
+        XCTAssertGreaterThan(ToolsPageLayout.symbolSize(in: layout.pad[0], labelScale: 1), 20)
         for scale in [0.2, 1, 1.5, 3] {
-            for frame in pad.frames {
-                XCTAssertLessThanOrEqual(ArrowPadLayout.symbolSize(in: frame, labelScale: scale),
+            for frame in layout.pad {
+                XCTAssertLessThanOrEqual(ToolsPageLayout.symbolSize(in: frame, labelScale: scale),
                                          min(frame.width, frame.height) * 0.75 + 0.001)
             }
         }
-        // On an iPad the pad uses the room it has, without growing past its largest key.
-        let iPad = ArrowPadLayout.make(in: CGSize(width: 900, height: 400))!
-        XCTAssertEqual(iPad.up.height, ArrowPadLayout.maxCellHeight)
-        XCTAssertLessThan(iPad.bounds.width, 900)
+    }
+
+    func testThemeColumnsAlwaysAtLeastOne() {
+        XCTAssertEqual(ToolsPageLayout.themeColumns(width: 0), 1)
+        XCTAssertEqual(ToolsPageLayout.themeColumns(width: 300), 1)
+        XCTAssertGreaterThan(ToolsPageLayout.themeColumns(width: 900), 3)
+    }
+
+    func testPageKeyFramesStayAtTheSameDistanceFromTheBottomWhenThePageGrows() {
+        let letters = CGSize(width: 430, height: 287)
+        let plain = PageKeyFrames.make(letters: .letters, size: letters, spacing: 4, showsNumberRow: false, numberRowGap: 0)!
+        for extra in [54.0, 200.0] {
+            let tall = PageKeyFrames.make(letters: .letters, size: letters, spacing: 4, showsNumberRow: false,
+                                          numberRowGap: 0, pageHeight: letters.height + extra)!
+            XCTAssertEqual(tall.delete, plain.delete.offsetBy(dx: 0, dy: extra))
+            XCTAssertEqual(tall.back, plain.back.offsetBy(dx: 0, dy: extra))
+            XCTAssertEqual(tall.returnKey, plain.returnKey.offsetBy(dx: 0, dy: extra))
+            XCTAssertEqual(tall.bottomRow.maxY, letters.height + extra)
+            XCTAssertEqual(tall.bottomRow.height, plain.bottomRow.height, accuracy: 0.001)
+            XCTAssertEqual(tall.all["q"], plain.all["q"]!.offsetBy(dx: 0, dy: extra))
+        }
     }
 
     func testHoldingTheNumbersKeyOpensSavedTextAfterItsOwnDelay() {
@@ -614,11 +668,5 @@ final class LogicTests: XCTestCase {
         let landscape = CGSize(width: 852, height: 393)
         XCTAssertGreaterThanOrEqual(KeyboardSizing.height(screen: landscape, fraction: 0.25, isPad: false, rows: 6), 224)
         XCTAssertEqual(KeyboardSizing.height(screen: landscape, fraction: 0.25, isPad: false, rows: 4), 160)
-    }
-
-    func testSearchLayoutHasLettersAndDone() {
-        let ids = Set(SearchLayout.layout.rows.flatMap { $0.map(\.id) })
-        XCTAssertTrue(ids.isSuperset(of: Set("abcdefghijklmnopqrstuvwxyz".map(String.init))))
-        XCTAssertTrue(ids.contains("return") && ids.contains("backspace") && ids.contains("space"))
     }
 }

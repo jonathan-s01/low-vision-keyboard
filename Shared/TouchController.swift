@@ -66,6 +66,7 @@ final class TouchController {
     var holdOpensSavedText = false
     var geometryProvider: () -> KeyboardGeometry = { KeyboardGeometry(layout: .letters, size: .zero, spacing: 0) }
 
+    private var deduper = CommitDeduper()
     private var sessions: [ObjectIdentifier: Session] = [:]
     private var order: [ObjectIdentifier] = []
 
@@ -88,7 +89,7 @@ final class TouchController {
             } else if policy.typesOnTouch {
                 session.mode = .committed
                 session.keepsPressed = true
-                delegate?.touchCommit(key)
+                commit(key, from: .touch)
                 if key.key.action == .backspace {
                     session.hold.once(after: policy.deleteRepeatDelay) { [weak self] in self?.holdFired(session) }
                 }
@@ -151,12 +152,12 @@ final class TouchController {
             remove(id)
             switch session.mode {
             case .pending, .exploring:
-                if !session.didRepeat, let key = geometry.key(at: point) { delegate?.touchCommit(key) }
+                if !session.didRepeat, let key = geometry.key(at: point) { commit(key, from: .touch) }
             case .swiping:
                 session.points.append(point)
                 if TouchRules.isTapLike(visitedLetterKeys: session.visitedLetters.count) {
                     delegate?.touchSwipeCancelled()
-                    if let key = geometry.key(at: point) { delegate?.touchCommit(key) }
+                    if let key = geometry.key(at: point) { commit(key, from: .touch) }
                 } else {
                     delegate?.touchSwipe(session.points, finished: true)
                 }
@@ -189,6 +190,19 @@ final class TouchController {
         publishPressed()
     }
 
+    // MARK: Accessibility
+
+    /// VoiceOver activated a key (a double tap, or typing on lift with a typing style). It types by the
+    /// same path as a tap, and is dropped if the same key was just typed by a touch.
+    func accessibilityActivated(_ key: PlacedKey) {
+        commit(key, from: .accessibility)
+    }
+
+    private func commit(_ key: PlacedKey, from source: CommitDeduper.Source) {
+        guard deduper.shouldCommit(id: key.key.id, source: source, at: CACurrentMediaTime()) else { return }
+        delegate?.touchCommit(key)
+    }
+
     // MARK: Pieces
 
     private func finishCancelled(_ session: Session, event: UIEvent?, view: UIView?) {
@@ -216,7 +230,7 @@ final class TouchController {
     /// A second touch types what the first finger is on.
     private func commitOthers() {
         for session in sessions.values where session.mode == .pending || session.mode == .exploring {
-            if let key = session.key, !session.didRepeat { delegate?.touchCommit(key) }
+            if let key = session.key, !session.didRepeat { commit(key, from: .touch) }
             stop(session)
             session.mode = .committed
         }

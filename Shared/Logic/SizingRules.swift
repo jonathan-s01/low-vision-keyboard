@@ -16,6 +16,16 @@ enum KeyboardSizing {
         return min(max(wanted, minimum), maximum)
     }
 
+    /// The emoji keyboard's own height, from its own setting. It has no preview strip, and may be a little
+    /// taller than the letters keyboard can be.
+    static func emojiHeight(screen: CGSize, fraction: Double, isPad: Bool) -> CGFloat {
+        let isLandscape = screen.width > screen.height
+        let share = min(max(fraction, 0.25), 0.6)
+        let minimum: CGFloat = isPad ? (isLandscape ? 220 : 260) : (isLandscape ? 160 : 216)
+        let maximum: CGFloat = min(max(screen.height * 0.6, minimum), isPad ? 600 : 480)
+        return min(max(screen.height * share, minimum), maximum)
+    }
+
     static func stripHeight(total: CGFloat, shown: Bool) -> CGFloat {
         shown ? min(max(total * 0.16, 44), 64) : 0
     }
@@ -29,28 +39,49 @@ enum KeyboardSizing {
 /// Where the letters page draws the keys the other pages must not move: delete, the page switch key
 /// at the bottom left (123 on letters, ABC elsewhere), the globe, and the whole bottom row. They
 /// come from the same geometry as the letters page, so the finger finds them in the same place.
+///
+/// The frames are anchored to the bottom of the keyboard. A page taller than the letters page (it
+/// also covers the preview strip, or grows while searching) gets the extra room above, and the keys
+/// stay the same distance from the bottom edge.
 struct PageKeyFrames: Equatable {
     var delete: CGRect
     var back: CGRect
     /// Where the globe sits when iOS asks for one. Taken with the globe shown, so the other keys
     /// don't move when it appears.
     var nextKeyboard: CGRect?
+    /// The More key and the return key of the letters page's bottom row.
+    var tools: CGRect
+    var returnKey: CGRect
     /// From the top of the bottom row's keys to the bottom of the keyboard.
     var bottomRow: CGRect
+    /// Every key of the letters page by id, for pages that borrow its frames, such as emoji search.
+    var all: [String: CGRect] = [:]
+    /// The space between neighbouring keys.
+    var spacing: CGFloat = 4
 
+    /// `size` is the room the letters page itself has. `pageHeight` is the height of the page the keys
+    /// go on, which is at least that. Taller pages get their keys at the same distance from the bottom.
     static func make(letters: KeyboardLayout, size: CGSize, spacing: Double, showsNumberRow: Bool,
-                     numberRowGap: Double) -> PageKeyFrames? {
+                     numberRowGap: Double, pageHeight: CGFloat? = nil) -> PageKeyFrames? {
         guard size.width > 0, size.height > 0 else { return nil }
         let geometry = KeyboardGeometry(layout: letters, size: size, spacing: spacing,
                                         showsNumberRow: showsNumberRow, numberRowGap: numberRowGap)
-        func frame(_ id: String) -> CGRect? { geometry.keys.first { $0.key.id == id }?.frame }
-        guard let delete = frame("backspace"), let back = frame("page.numbers") else { return nil }
+        let dy = max((pageHeight ?? size.height) - size.height, 0)
+        let height = size.height + dy
+        func shifted(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: 0, dy: dy) }
+        func frame(_ id: String) -> CGRect? { geometry.keys.first { $0.key.id == id }.map { shifted($0.frame) } }
+        guard let delete = frame("backspace"), let back = frame("page.numbers"),
+              let tools = frame("page.tools"), let returnKey = frame("return") else { return nil }
         let last = geometry.keys.map(\.position.row).max() ?? 0
-        let bottom = geometry.keys.filter { $0.position.row == last }.map(\.frame)
+        let bottom = geometry.keys.filter { $0.position.row == last }.map { shifted($0.frame) }
         guard let first = bottom.first else { return nil }
         let row = bottom.reduce(first) { $0.union($1) }
-        return PageKeyFrames(delete: delete, back: back, nextKeyboard: frame("nextKeyboard"),
-                             bottomRow: CGRect(x: 0, y: row.minY, width: size.width, height: size.height - row.minY))
+        var all: [String: CGRect] = [:]
+        for placed in geometry.keys { all[placed.key.id] = shifted(placed.frame) }
+        return PageKeyFrames(delete: delete, back: back, nextKeyboard: frame("nextKeyboard"), tools: tools,
+                             returnKey: returnKey,
+                             bottomRow: CGRect(x: 0, y: row.minY, width: size.width, height: height - row.minY),
+                             all: all, spacing: CGFloat(spacing))
     }
 }
 
@@ -210,26 +241,4 @@ enum ChoiceLayout {
                           y: top + CGFloat(row) * (height + spacing), width: width, height: height)
         }
     }
-}
-
-/// The small keyboard under the emoji search results.
-enum SearchLayout {
-    static let layout: KeyboardLayout = {
-        func letter(_ character: Character) -> Key {
-            let text = String(character)
-            return Key(id: text, label: text, spokenName: text, action: .character(text),
-                       category: "aeiou".contains(character) ? .vowel : .consonant)
-        }
-        let backspace = Key(id: "backspace", label: "⌫", spokenName: "delete", action: .backspace,
-                            category: .action, width: 1.5)
-        return KeyboardLayout(page: .letters, rows: [
-            "qwertyuiop".map(letter),
-            "asdfghjkl".map(letter),
-            "zxcvbnm".map(letter) + [backspace],
-            [
-                Key(id: "space", label: "space", spokenName: "space", action: .space, category: .space, width: 5),
-                Key(id: "return", label: "done", spokenName: "done", action: .returnKey, category: .action, width: 3),
-            ],
-        ])
-    }()
 }

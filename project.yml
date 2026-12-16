@@ -24,6 +24,7 @@ targets:
     sources: [App]
     dependencies:
       - target: Keyboard
+      - target: Emoji
       - package: KeyboardCore
     settings:
       base:
@@ -49,7 +50,7 @@ targets:
   Keyboard:
     type: app-extension
     platform: iOS
-    sources: [Keyboard]
+    sources: [Keyboard, Shared]
     dependencies:
       - package: KeyboardCore
     settings:
@@ -70,5 +71,31 @@ targets:
             RequestsOpenAccess: true
     entitlements:
       path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.jonathansieswerda.accessiblekeyboard]
+  Emoji:
+    type: app-extension
+    platform: iOS
+    sources: [Emoji, Shared]
+    dependencies:
+      - package: KeyboardCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathansieswerda.accessiblekeyboard.emoji
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Emoji/Info.plist
+      properties:
+        CFBundleDisplayName: Accessible Emoji
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).EmojiKeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: mul
+            RequestsOpenAccess: true
+    entitlements:
+      path: Emoji/Emoji.entitlements
       properties:
         com.apple.security.application-groups: [group.com.jonathansieswerda.accessiblekeyboard]

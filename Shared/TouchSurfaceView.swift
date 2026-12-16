@@ -22,6 +22,10 @@ final class KeyAccessibilityView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// A double tap, or VoiceOver's typing styles (Touch Typing, Direct Touch Typing) lifting on this key.
+    /// It types by exactly the path a tap uses. The activation point is the middle of the key (the default), so
+    /// if VoiceOver sends a touch there instead, the key view takes no touches and the surface receives it,
+    /// so it types the same key.
     override func accessibilityActivate() -> Bool {
         onActivate?(placed)
         return true
@@ -153,6 +157,9 @@ final class TouchSurfaceView: UIView {
             elements.forEach { $0.isHidden = directTouch }
             if !directTouch { accessibilityElements = elements }
         }
+        // With direct touch the per-key views are hidden and VoiceOver never reads them, so there is
+        // nothing to update. Touching them on every edit only makes VoiceOver rebuild its tree.
+        if directTouch && sameKeys { return }
         let outset = max(spacing, 0) / 2
         for (info, element) in zip(infos, elements) {
             element.placed = info.placed

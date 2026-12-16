@@ -214,6 +214,18 @@ final class TextController {
         return CursorMovement.lastWord(in: before)
     }
 
+    /// The word the cursor is in or beside, from the text iOS shows.
+    func wordAtCursor() -> String {
+        let before = proxy.documentContextBeforeInput ?? tail ?? planner.typedBuffer
+        return CursorMovement.wordAtCursor(before: before, after: proxy.documentContextAfterInput ?? "")
+    }
+
+    /// The sentence the cursor is in, from the text iOS shows.
+    func sentenceAtCursor() -> String {
+        let before = proxy.documentContextBeforeInput ?? tail ?? planner.typedBuffer
+        return CursorMovement.sentenceAtCursor(before: before, after: proxy.documentContextAfterInput ?? "")
+    }
+
     /// The sentence before the cursor, or all visible text, or the selection. Nil when there is none.
     func textToRead(all: Bool) -> String? {
         let proxy = self.proxy
