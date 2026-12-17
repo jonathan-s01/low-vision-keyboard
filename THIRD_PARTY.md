@@ -12,8 +12,18 @@ SymSpell says the data comes from:
 - SCOWL, Spell Checker Oriented Word Lists, by Kevin Atkinson (http://wordlist.aspell.net/), used under its own permissive licence.
 
 The script keeps lowercase a-z words, removes some junk entries, adds common contractions with
-counts chosen by hand, keeps the 50,000 most frequent and stores the log of each count. Profanity
-is not removed. Because the source is web text, it has some odd entries, like "jan" and "dec".
+counts chosen by hand, keeps the 50,000 most frequent and stores the log of each count. Swear
+words stay in the list, so autocorrect leaves them alone when typed, but they are never suggested
+(see the word filter below). Because the source is web text, it has some odd entries, like "jan" and "dec".
+
+## Word filter (KeyboardCore/Sources/KeyboardCore/Resources/blocked.txt)
+
+Words that swipe typing and autocorrect never suggest. Built by `scripts/make_blocklist.py` from the
+English list ("en") in [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words),
+© 2012-2020 Shutterstock, Inc., licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/,
+full text in `licenses/CC-BY-4.0.txt`). Changed from the original: only words that are also in
+words.txt are kept, everyday, medical and news words (such as "sex", "penis" and "rape") are taken
+off, and other forms of the listed words (such as "fucked" and "shits") are added. The script lists both.
 
 ## Word pairs (KeyboardCore/Sources/KeyboardCore/Resources/bigrams.bin)
 

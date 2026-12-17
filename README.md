@@ -35,6 +35,10 @@ Apple's dictation button stays available in the bar below the keyboard.
 
 The keyboards contain no network code. Typed text is never saved or logged. Speech, sounds, vibration, paste and saving recents need Full Access, and the app explains what each one uses it for. Don't put passwords in saved text. Backup files include your saved text.
 
+Swipe typing and autocorrect never suggest swear words or slurs, though you can still type them letter by letter.
+
+The privacy policy is in [website/accessible-keyboard/privacy/index.html](website/accessible-keyboard/privacy/index.html), made to go on jonathansieswerda.com. See [notes/app-store.md](notes/app-store.md) for what's left before the App Store.
+
 ## Install
 
 You need a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). A free Apple Account works, though free installs expire after 7 days. See [how to install it](notes/install-on-iphone.md).

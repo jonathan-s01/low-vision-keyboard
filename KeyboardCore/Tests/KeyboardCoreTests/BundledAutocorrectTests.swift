@@ -6,7 +6,8 @@ import Testing
 struct BundledAutocorrectTests {
     private static let corrector: Autocorrector = {
         let decoder = try! TemplateSwipeDecoder.bundled()
-        return Autocorrector(words: zip(decoder.words, decoder.logCounts).map { (word: $0, logCount: Double($1)) })
+        return Autocorrector(words: zip(decoder.words, decoder.logCounts).map { (word: $0, logCount: Double($1)) },
+                             neverSuggest: decoder.neverSuggest)
     }()
     private static let neighbors: [Character: Set<Character>] = {
         let keys = KeyboardGeometry(layout: .letters, size: CGSize(width: 430, height: 320), spacing: 4).letterCenters
@@ -27,7 +28,7 @@ struct BundledAutocorrectTests {
 
     @Test func leavesRealWordsAlone() {
         for word in ["hello", "keyboard", "accessibility", "emoji", "swipe", "okay", "yeah", "lol", "email",
-                     "wifi", "well", "were", "its", "id", "hell", "shell", "ill", "wed"] {
+                     "wifi", "well", "were", "its", "id", "hell", "shell", "ill", "wed", "fuck", "shit", "damn"] {
             let result = fix(word)
             #expect(result == nil, "\(word) became \(result ?? "")")
         }

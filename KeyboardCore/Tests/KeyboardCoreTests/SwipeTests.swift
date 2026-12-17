@@ -105,15 +105,19 @@ let floorSlack = 0.0
 func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed: UInt64,
              words benchmarkWords: [String] = benchmarkWords) -> Rates {
     var rng = SeededGenerator(seed: seed)
-    var one = 0, three = 0
+    var one = 0, three = 0, counted = 0
     let benchmarkWords = stride(from: 0, to: benchmarkWords.count, by: sampleStride).map { benchmarkWords[$0] }
     for word in benchmarkWords {
         let path = setup.swipe(word, noise: noise, rng: &rng)
+        // Words that are never suggested can't be found. The path is still made, so every other
+        // word gets the same noise as before.
+        if decoder.neverSuggest.contains(word.lowercased()) { continue }
+        counted += 1
         let found = decoder.candidates(for: path, letterCenters: setup.centers, keyWidth: setup.keyWidth, limit: 3)
         if found.first?.word == word { one += 1 }
         if found.contains(where: { $0.word == word }) { three += 1 }
     }
-    let n = Double(benchmarkWords.count)
+    let n = Double(max(counted, 1))
     return Rates(top1: Double(one) / n, top3: Double(three) / n)
 }
 
@@ -341,5 +345,32 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
             }
         }
         print("TUNE \(spec) total \(String(format: "%.3f", total))\(line) secs \(Int(Date().timeIntervalSince(begin)))")
+    }
+}
+
+@Suite struct NeverSuggestSwipeTests {
+    @Test func blockedWordsAreNeverCandidates() {
+        let setup = setups[0].1
+        let entries: [(word: String, logCount: Double)] = [("duck", 15), ("fuck", 16), ("the", 20)]
+        var rng = SeededGenerator(seed: 7)
+        let path = setup.swipe("fuck", noise: .none, rng: &rng)
+        let unfiltered = TemplateSwipeDecoder(words: entries)
+        let filtered = TemplateSwipeDecoder(words: entries, neverSuggest: ["Fuck"])
+        let before = unfiltered.candidates(for: path, letterCenters: setup.centers, keyWidth: setup.keyWidth, limit: 3).map(\.word)
+        let after = filtered.candidates(for: path, letterCenters: setup.centers, keyWidth: setup.keyWidth, limit: 3).map(\.word)
+        #expect(before.contains("fuck"))
+        #expect(!after.contains("fuck"), "\(after)")
+    }
+
+    @Test func bundledListIsLoadedAndKnown() {
+        let blocked = decoder.neverSuggest
+        #expect(blocked.contains("fuck"))
+        #expect(blocked.contains("shit"))
+        let known = Set(decoder.words.map { $0.lowercased() })
+        #expect(blocked.isSubset(of: known), "\(blocked.subtracting(known).sorted())")
+        // Everyday, medical and news words stay.
+        for word in ["sex", "penis", "vagina", "butt", "escort", "rape", "damn", "crap", "hell", "pussycat"] {
+            #expect(!blocked.contains(word), "\(word) is blocked")
+        }
     }
 }

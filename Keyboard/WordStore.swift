@@ -79,7 +79,7 @@ final class WordStore: @unchecked Sendable {
     private func buildCorrector(from decoder: TemplateSwipeDecoder?, generation started: Int) {
         guard let decoder else { return }
         let entries = zip(decoder.words, decoder.logCounts).map { (word: $0, logCount: Double($1)) }
-        let built = Autocorrector(words: entries)
+        let built = Autocorrector(words: entries, neverSuggest: decoder.neverSuggest)
         lock.lock()
         if started == generation { corrector = built }
         buildingCorrector = false

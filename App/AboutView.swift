@@ -1,11 +1,20 @@
 import SwiftUI
 
 struct AboutView: View {
+    /// Apple asks for the privacy policy to be linked in the app. The page's source is in
+    /// website/accessible-keyboard/privacy/index.html.
+    static let privacyPolicy = URL(string: "https://jonathansieswerda.com/accessible-keyboard/privacy/")!
+
     var body: some View {
         List {
             Section {
                 Text("The keyboard does not save what you type. It does not send it anywhere. This app and the keyboard have no network code and no tracking.")
                 Text("Only your settings are saved, on this phone: themes, typing and speech choices, favourite emoji and saved text.")
+                Link(destination: Self.privacyPolicy) {
+                    Label("Privacy policy", systemImage: "hand.raised")
+                        .frame(minHeight: 44, alignment: .leading)
+                }
+                .accessibilityHint("Opens in Safari")
             } header: {
                 Text("Your privacy")
             }
@@ -16,6 +25,8 @@ struct AboutView: View {
                        "Follows the SHARK2 method by Kristensson and Zhai (2004). Starting settings come from FlorisBoard's glide typing (Apache-2.0). No FlorisBoard code is used.")
                 credit("Emoji list",
                        "Built from Unicode's emoji data. Copyright 1991-2026 Unicode, Inc., under the Unicode License V3.")
+                credit("Word filter",
+                       "Swipe typing and autocorrect never suggest swear words or slurs. The list is adapted from the List of Dirty, Naughty, Obscene, and Otherwise Bad Words, © 2012-2020 Shutterstock, Inc., under CC BY 4.0. Some everyday and medical words were taken off it and some word forms were added.")
             } header: {
                 Text("Credits")
             }

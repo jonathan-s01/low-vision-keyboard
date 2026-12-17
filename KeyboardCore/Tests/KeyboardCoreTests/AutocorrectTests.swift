@@ -51,4 +51,14 @@ struct AutocorrectTests {
         }
         #expect(fix("i'm") == "I'm")
     }
+
+    @Test func neverCorrectsToBlockedWords() {
+        let words: [(word: String, logCount: Double)] = [("shit", 16), ("shirt", 14)]
+        let unfiltered = Autocorrector(words: words)
+        let filtered = Autocorrector(words: words, neverSuggest: ["shit"])
+        #expect(unfiltered.correction(for: "shitt", neighbors: neighbors) == "shit")
+        #expect(filtered.correction(for: "shitt", neighbors: neighbors) == "shirt")
+        // Typed in full, it is a known word and stays as typed.
+        #expect(filtered.correction(for: "shit", neighbors: neighbors) == nil)
+    }
 }
