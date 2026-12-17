@@ -50,11 +50,20 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
     private let offsets: [UInt32]
     /// Word indexes by first letter * 26 + last letter.
     private let buckets: [[UInt32]]
+    /// Words that are never offered, such as swear words. They are still known words, so
+    /// autocorrect leaves them alone when typed letter by letter. Lowercase.
+    public let neverSuggest: Set<String>
+    /// True for each word in `words` that is in `neverSuggest`.
+    private let blocked: [Bool]
 
     /// - Parameter words: Most frequent first. The weight is the natural log of the count.
+    /// - Parameter neverSuggest: words never returned as candidates, matched without regard to case.
     public init(words entries: [(word: String, logCount: Double)], tuning: Tuning = Tuning(),
+                neverSuggest: Set<String> = [],
                 bigrams makeBigrams: (([String]) -> BigramModel?)? = nil) {
         self.tuning = tuning
+        let lowered = Set(neverSuggest.map { $0.lowercased() })
+        self.neverSuggest = lowered
         var words: [String] = []
         var logCounts: [Float] = []
         var letters: [UInt8] = []
@@ -81,6 +90,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         self.letters = letters
         self.offsets = offsets
         self.buckets = buckets
+        self.blocked = words.map { lowered.contains($0.lowercased()) }
         let top = logCounts.max() ?? 0
         let total = logCounts.reduce(0.0) { $0 + exp(Double($1 - top)) }
         let offset = Float(top) + Float(log(max(total, 1e-300)))
@@ -117,7 +127,17 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                 tab = -1
             }
         }
-        return TemplateSwipeDecoder(words: entries, tuning: tuning, bigrams: { BigramModel.bundled(words: $0) })
+        return TemplateSwipeDecoder(words: entries, tuning: tuning, neverSuggest: bundledNeverSuggest(),
+                                    bigrams: { BigramModel.bundled(words: $0) })
+    }
+
+    /// The bundled `blocked.txt` (built by `scripts/make_blocklist.py`), one lowercase word a line.
+    /// Empty if the file is missing, so a packaging mistake never stops typing.
+    public static func bundledNeverSuggest() -> Set<String> {
+        guard let url = Bundle.module.url(forResource: "blocked", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return Set(text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .filter { !$0.isEmpty })
     }
 
     /// Bytes held by the index, for measuring. Strings are counted at their inline size.
@@ -186,6 +206,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
             for l in last {
                 for word in buckets[f * 26 + l] {
                     let index = Int(word)
+                    if blocked[index] { continue }
                     let range = Int(offsets[index])..<Int(offsets[index + 1])
                     template.removeAll(keepingCapacity: true)
                     var missing = false

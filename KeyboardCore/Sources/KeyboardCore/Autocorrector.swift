@@ -11,12 +11,17 @@ public struct Autocorrector: Sendable {
 
     /// Each word under its lowercased form, kept with the highest logCount for that form.
     private let entries: [String: (word: String, logCount: Double)]
+    /// Lowercased words that are never offered as a correction. Typed in full, they are known
+    /// words, so they are left alone.
+    private let neverSuggest: Set<String>
 
     private static let alphabet: [Character] = Array("abcdefghijklmnopqrstuvwxyz")
 
     /// - Parameter words: each word with the natural log of its count. Words are lowercase
     ///   unless they always have capitals, such as "I" and "I'm".
-    public init(words: [(word: String, logCount: Double)]) {
+    /// - Parameter neverSuggest: words never offered as a correction, such as swear words.
+    public init(words: [(word: String, logCount: Double)], neverSuggest: Set<String> = []) {
+        self.neverSuggest = Set(neverSuggest.map { $0.lowercased() })
         var store: [String: (word: String, logCount: Double)] = [:]
         for entry in words {
             let key = entry.word.lowercased()
@@ -121,7 +126,7 @@ public struct Autocorrector: Sendable {
         // Score each known word and pick the highest, breaking ties alphabetically.
         var best: (word: String, key: String, score: Double)?
         for (candidate, cost) in costs {
-            guard let entry = entries[candidate] else { continue }
+            guard let entry = entries[candidate], !neverSuggest.contains(candidate) else { continue }
             let score = entry.logCount - 2 * cost
             if let current = best {
                 if score > current.score || (score == current.score && candidate < current.key) {

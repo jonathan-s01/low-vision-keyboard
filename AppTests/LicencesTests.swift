@@ -11,6 +11,7 @@ final class LicencesTests: XCTestCase {
     func testTextsMatchLicenseFiles() throws {
         XCTAssertEqual(Licences.symSpell.text.trimmingCharacters(in: .newlines), try fileText("SymSpell.txt"))
         XCTAssertEqual(Licences.unicode.text.trimmingCharacters(in: .newlines), try fileText("Unicode.txt"))
+        XCTAssertEqual(Licences.ccBy4.text.trimmingCharacters(in: .newlines), try fileText("CC-BY-4.0.txt"))
     }
 
     func testEmojiCheck() {
