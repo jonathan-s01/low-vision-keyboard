@@ -130,6 +130,14 @@ final class ToolsPageView: UIView {
         return button
     }
 
+    /// With VoiceOver direct touch, the buttons here take touches at once too, so arrows repeat when held.
+    func setDirectTouch(_ on: Bool) {
+        for button in pad + utility + speak + bottom + [backButton] {
+            if on { button.accessibilityTraits.insert(.allowsDirectInteraction) }
+            else { button.accessibilityTraits.remove(.allowsDirectInteraction) }
+        }
+    }
+
     func configure(themes: [Theme], currentID: UUID, theme: Theme, policy: TouchPolicy) {
         self.theme = theme
         bar.apply(theme: theme)

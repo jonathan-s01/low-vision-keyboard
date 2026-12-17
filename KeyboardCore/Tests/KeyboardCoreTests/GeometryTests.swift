@@ -203,7 +203,7 @@ struct PageAlignmentTests {
         func ids(_ layout: KeyboardLayout, row: Int) -> String { layout.rows[row].map(\.id).joined(separator: " ") }
         #expect(ids(.numbers, row: 0) == "1 2 3 4 5 6 7 8 9 0")
         #expect(ids(.numbers, row: 2) == "- / : ; ( ) $ & @ \"")
-        #expect(ids(.numbers, row: 3) == "page.symbols _ . , ? ! ' … backspace")
+        #expect(ids(.numbers, row: 3) == "page.symbols . , ? ! ' … _ backspace")
         #expect(ids(.symbols, row: 0) == "[ ] { } # % ^ * + =")
         #expect(ids(.symbols, row: 1) == "_ \\ | ~ < > € £ ¥ •")
         #expect(ids(.symbols, row: 2) == "page.numbers \" . , ? ! ' … backspace")
@@ -251,8 +251,8 @@ struct CompactNumbersTests {
         #expect(KeyboardLayout.numbersLayout(letterRowHeight: 29) == .numbersCompact)
         #expect(KeyboardLayout.numbersLayout(letterRowHeight: 78) == .numbers)
         // Exactly where three rows in the room of two reach the smallest key height.
-        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 54) == .numbers)
-        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 53.9) == .numbersCompact)
+        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 45) == .numbers)
+        #expect(KeyboardLayout.numbersLayout(letterRowHeight: 44.9) == .numbersCompact)
         let compact = KeyboardLayout.numbersCompact.rows.flatMap { $0 }.map(\.id)
         let full = KeyboardLayout.numbers.rows.flatMap { $0 }.map(\.id)
         #expect(Set(compact).isSubset(of: Set(full)))

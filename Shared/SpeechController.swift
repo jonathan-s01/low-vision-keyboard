@@ -34,6 +34,10 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
                                                                           directTouch: directTouch)
         let items = utterances.filter { !$0.text.isEmpty }
         guard allowed, !items.isEmpty else { return }
+        if UIAccessibility.isVoiceOverRunning {
+            announce(items)
+            return
+        }
         lingerTimer.cancel()
         activateSession()
         let synthesizer = self.synthesizer ?? makeSynthesizer()
@@ -55,10 +59,26 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
+    /// With VoiceOver on, VoiceOver itself says it, in the person's VoiceOver voice. A second voice
+    /// fought VoiceOver: VoiceOver ducked it into the background, and its audio session could leave
+    /// VoiceOver quiet afterwards. The new announcement cuts off any older one, like new speech does.
+    private func announce(_ items: [Utterance]) {
+        stop()
+        let text = NSMutableAttributedString()
+        for (index, item) in items.enumerated() {
+            if index > 0 { text.append(NSAttributedString(string: ", ")) }
+            var attributes: [NSAttributedString.Key: Any] = [.accessibilitySpeechQueueAnnouncement: false]
+            if item.pitch == .low { attributes[.accessibilitySpeechPitch] = 0.7 }
+            text.append(NSAttributedString(string: item.text, attributes: attributes))
+        }
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
     /// Readies the voice and the audio session before the first key, so the first word isn't slow.
     /// Only for VoiceOver direct touch, where the person depends on hearing every word at once.
     func prewarm() {
-        guard directTouch, UIAccessibility.isVoiceOverRunning else { return }
+        // With VoiceOver on, speech goes through VoiceOver, which needs no warming up.
+        guard directTouch, !UIAccessibility.isVoiceOverRunning else { return }
         activateSession()
         let synthesizer = self.synthesizer ?? makeSynthesizer()
         self.synthesizer = synthesizer

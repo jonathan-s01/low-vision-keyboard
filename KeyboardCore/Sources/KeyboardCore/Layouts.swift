@@ -24,7 +24,7 @@ extension KeyboardLayout {
         "#%*+=~<>€£".map(symbol),
         "-/:;()$&@\"".map(symbol),
         [pageKey(.symbols, label: "#+=", spoken: "more symbols", width: 1.5)]
-            + "_.,?!'…".map(symbol) + [backspace],
+            + ".,?!'…_".map(symbol) + [backspace],
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 
@@ -34,7 +34,7 @@ extension KeyboardLayout {
                                                                             numbers.rows[3], numbers.rows[4]])
 
     /// The smallest height a key on the numbers page may get before the extra symbol row is dropped.
-    public static let smallestNumbersKeyHeight = 36.0
+    public static let smallestNumbersKeyHeight = 30.0
 
     /// The numbers page that fits. The pages above the letters page's last two rows share the room of
     /// two letter rows, so three rows of keys there are each two thirds of a letter row tall.
