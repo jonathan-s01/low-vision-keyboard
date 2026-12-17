@@ -1,9 +1,9 @@
 import SwiftUI
 
 struct AboutView: View {
-    /// Apple asks for the privacy policy to be linked in the app. The page's source is in
-    /// website/accessible-keyboard/privacy/index.html.
-    static let privacyPolicy = URL(string: "https://jonathansieswerda.com/accessible-keyboard/privacy/")!
+    /// Apple asks for the privacy policy to be linked in the app. The page is site/privacy/index.html
+    /// in the jonathansieswerda.com repository, with one section for each app.
+    static let privacyPolicy = URL(string: "https://jonathansieswerda.com/privacy/#accessible-keyboard")!
 
     var body: some View {
         List {

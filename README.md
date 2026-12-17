@@ -37,7 +37,7 @@ The keyboards contain no network code. Typed text is never saved or logged. Spee
 
 Swipe typing and autocorrect never suggest swear words or slurs, though you can still type them letter by letter.
 
-The privacy policy is in [website/accessible-keyboard/privacy/index.html](website/accessible-keyboard/privacy/index.html), made to go on jonathansieswerda.com. See [notes/app-store.md](notes/app-store.md) for what's left before the App Store.
+The privacy policy is part of one privacy page for the website and all the apps, at https://jonathansieswerda.com/privacy/. Its source is site/privacy/index.html in the jonathansieswerda.com repository, on the privacy-page branch until it goes live. See [notes/app-store.md](notes/app-store.md) for what's left before the App Store.
 
 ## Install
 
