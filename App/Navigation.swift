@@ -5,6 +5,7 @@ enum Destination: Hashable {
     case themes
     case themeEditor(UUID)
     case typing
+    case customLayout
     case speech
     case favouriteEmoji
     case savedText
@@ -31,6 +32,7 @@ struct DestinationView: View {
         case .themes: ThemesView()
         case .themeEditor(let id): ThemeEditorView(themeID: id)
         case .typing: TypingView()
+        case .customLayout: CustomLayoutView()
         case .speech: SpeechView()
         case .favouriteEmoji: FavouriteEmojiView()
         case .savedText: SavedTextView()

@@ -47,8 +47,18 @@ struct TypingView: View {
                 .frame(minHeight: 44)
                 Text(typing.arrangement == .wide
                      ? "Six letters per row, in order from A to Z. Keys are much wider."
+                     : typing.arrangement == .custom
+                     ? "Your own keys, set up under Customize layout."
                      : "The usual phone layout.")
                     .font(.footnote).foregroundStyle(.secondary)
+                NavigationLink(value: Destination.customLayout) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Customize layout")
+                        Text("Choose exactly which keys are on the letters, numbers and symbols pages, and where. Changing a page switches Letter layout to Custom.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                }
                 Text("Changing the layout moves keys between rows and columns, so styles you set for a row or column may look different. Check your theme afterwards.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Picker("Letter labels", selection: model.binding(\.typing.labelCase)) {

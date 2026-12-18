@@ -59,6 +59,10 @@ struct PageKeyFrames: Equatable {
     /// The space between neighbouring keys.
     var spacing: CGFloat = 4
 
+    /// The key nearest the top of the letters page. The emoji search keyboard measures its top area
+    /// from it, and a custom layout may not have a Q.
+    var topKey: CGRect? { all.values.min { $0.minY < $1.minY } }
+
     /// `size` is the room the letters page itself has. `pageHeight` is the height of the page the keys
     /// go on, which is at least that. Taller pages get their keys at the same distance from the bottom.
     static func make(letters: KeyboardLayout, size: CGSize, spacing: Double, showsNumberRow: Bool,
@@ -70,15 +74,23 @@ struct PageKeyFrames: Equatable {
         let height = size.height + dy
         func shifted(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: 0, dy: dy) }
         func frame(_ id: String) -> CGRect? { geometry.keys.first { $0.key.id == id }.map { shifted($0.frame) } }
-        guard let delete = frame("backspace"), let back = frame("page.numbers"),
-              let tools = frame("page.tools"), let returnKey = frame("return") else { return nil }
+        // A custom page may have these keys under other ids, so fall back to the action.
+        func frame(_ id: String, action: KeyAction) -> CGRect? {
+            frame(id) ?? geometry.keys.first { $0.key.action == action }.map { shifted($0.frame) }
+        }
+        guard let delete = frame("backspace", action: .backspace), let back = frame("page.numbers", action: .page(.numbers)),
+              let tools = frame("page.tools", action: .page(.tools)), let returnKey = frame("return", action: .returnKey)
+        else { return nil }
         let last = geometry.keys.map(\.position.row).max() ?? 0
         let bottom = geometry.keys.filter { $0.position.row == last }.map { shifted($0.frame) }
         guard let first = bottom.first else { return nil }
         let row = bottom.reduce(first) { $0.union($1) }
         var all: [String: CGRect] = [:]
         for placed in geometry.keys { all[placed.key.id] = shifted(placed.frame) }
-        return PageKeyFrames(delete: delete, back: back, nextKeyboard: frame("nextKeyboard"), tools: tools,
+        // Pages that borrow these frames look them up by the standard ids.
+        if all["backspace"] == nil { all["backspace"] = delete }
+        if all["space"] == nil, let space = frame("space", action: .space) { all["space"] = space }
+        return PageKeyFrames(delete: delete, back: back, nextKeyboard: frame("nextKeyboard", action: .nextKeyboard), tools: tools,
                              returnKey: returnKey,
                              bottomRow: CGRect(x: 0, y: row.minY, width: size.width, height: height - row.minY),
                              all: all, spacing: CGFloat(spacing))

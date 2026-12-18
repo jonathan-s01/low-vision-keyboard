@@ -74,6 +74,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public enum LabelCase: String, Codable, Hashable, Sendable { case alwaysCapitals, followsShift }
 
     public var arrangement = LetterArrangement.qwerty
+    /// The pages the Custom arrangement uses. Kept when another arrangement is chosen.
+    public var customLayouts = CustomLayouts()
     public var labelCase = LabelCase.alwaysCapitals
     public var typesOnTouch = false
     public var swipeTyping = true
@@ -116,6 +118,11 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public init() {}
 
     /// Typing on touch leaves no time to tell a tap from a swipe.
+    /// The layout of a page for the chosen arrangement.
+    public func layout(for page: KeyboardPage) -> KeyboardLayout? {
+        KeyboardLayout.layout(for: page, arrangement: arrangement, custom: customLayouts)
+    }
+
     public var allowsSwipe: Bool { swipeTyping && !typesOnTouch }
 }
 

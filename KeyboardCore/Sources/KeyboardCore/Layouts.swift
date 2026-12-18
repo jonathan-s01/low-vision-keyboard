@@ -42,6 +42,14 @@ extension KeyboardLayout {
         letterRowHeight * 2 / 3 >= smallestNumbersKeyHeight ? numbers : numbersCompact
     }
 
+    /// The same for any arrangement. The custom numbers page is used as it is, however short the
+    /// keyboard: dropping a row would drop keys the person chose, and they can see and fix the page.
+    public static func numbersLayout(letterRowHeight: Double, arrangement: LetterArrangement,
+                                     custom: CustomLayouts) -> KeyboardLayout {
+        arrangement == .custom ? custom.layout(for: .numbers) ?? numbers
+            : numbersLayout(letterRowHeight: letterRowHeight)
+    }
+
     public static let symbols = KeyboardLayout(page: .symbols, rows: [
         "[]{}#%^*+=".map(symbol),
         "_\\|~<>€£¥•".map(symbol),
@@ -52,8 +60,10 @@ extension KeyboardLayout {
 
     /// The saved text and tools pages (and the old in-keyboard emoji page) draw their own grids, so they have no layout here.
     public static func layout(for page: KeyboardPage,
-                              arrangement: LetterArrangement = .qwerty) -> KeyboardLayout? {
-        switch page {
+                              arrangement: LetterArrangement = .qwerty,
+                              custom: CustomLayouts = CustomLayouts()) -> KeyboardLayout? {
+        if arrangement == .custom, let chosen = custom.layout(for: page) { return chosen }
+        return switch page {
         case .letters: arrangement == .wide ? wideLetters : letters
         case .numbers: numbers
         case .symbols: symbols
