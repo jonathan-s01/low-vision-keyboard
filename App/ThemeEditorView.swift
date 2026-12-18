@@ -82,7 +82,11 @@ struct ThemeEditorView: View {
 
     @ViewBuilder private var pagePicker: some View {
         let picker = Picker("Page", selection: $session.page) {
-            ForEach(KeyCatalog.pages, id: \.self) { Text($0.displayName).tag($0) }
+            ForEach(KeyCatalog.pages, id: \.self) { page in
+                Text(page == .emoji ? "Emoji" : page.displayName)
+                    .accessibilityLabel(page.displayName)
+                    .tag(page)
+            }
         }
         if typeSize.isAccessibilitySize {
             picker.pickerStyle(.menu)

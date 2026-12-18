@@ -102,6 +102,10 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var emojiSize = 44.0
     /// Emoji size in the search results, smaller so more of them show above the search keys.
     public var emojiSearchSize = 32.0
+    /// Height of the emoji keyboard's bottom row (search, globe, categories, delete) in points. 0 follows the
+    /// letters keyboard's bottom row, which is how it always was. Otherwise from 44 to 120.
+    public var emojiCategoryBarHeight = 0.0
+    public static let emojiCategoryBarHeightRange = 44.0...120.0
     public var deleteRepeatDelay = 0.5
     public var deleteRepeatInterval = 0.12
     /// How long delete is held, counted from the first touch, before it deletes a word at a time.

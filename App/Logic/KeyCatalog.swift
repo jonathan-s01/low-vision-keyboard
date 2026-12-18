@@ -29,7 +29,7 @@ extension KeyboardPage {
         case .letters: "Letters"
         case .numbers: "Numbers"
         case .symbols: "Symbols"
-        case .emoji: "Emoji"
+        case .emoji: "Emoji keyboard"
         case .savedText: "Saved text"
         case .tools: "Tools"
         }
@@ -71,10 +71,16 @@ extension LetterArrangement {
 
 /// Lists the keys a theme can style.
 enum KeyCatalog {
-    static let pages: [KeyboardPage] = [.letters, .numbers, .symbols]
+    static let pages: [KeyboardPage] = [.letters, .numbers, .symbols, .emoji]
+
+    /// The emoji keyboard parts that have no readable text, so the contrast and findability checks skip them.
+    /// The heading has no key shape of its own, so only its text is checked.
+    static let noContrastCheck: Set<String> = [EmojiPart.categoryBar.id]
+    static let noFindabilityCheck: Set<String> = [EmojiPart.categoryBar.id, EmojiPart.heading.id]
 
     static func layout(page: KeyboardPage, context: KeyContext) -> KeyboardLayout? {
-        KeyboardLayout.layout(for: page, arrangement: context.arrangement)
+        if page == .emoji { return .emojiKeyboard }
+        return KeyboardLayout.layout(for: page, arrangement: context.arrangement)
     }
 
     static func entries(page: KeyboardPage, context: KeyContext) -> [KeyEntry] {

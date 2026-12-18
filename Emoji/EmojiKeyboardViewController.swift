@@ -126,6 +126,7 @@ final class EmojiKeyboardViewController: UIInputViewController {
         feedback.vibrates = loaded.typing.haptics
         feedback.hasFullAccess = hasFullAccess
         page.showsGlobe = needsInputModeSwitchKey
+        page.barHeight = CGFloat(loaded.typing.emojiCategoryBarHeight)
         reloadPage()
         updateHeight()
     }

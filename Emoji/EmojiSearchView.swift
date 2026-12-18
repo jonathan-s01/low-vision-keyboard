@@ -142,7 +142,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: EmojiCell.identifier, for: indexPath)
         if let cell = cell as? EmojiCell {
-            cell.configure(found[indexPath.item], size: emojiSize, style: theme.base,
+            cell.configure(found[indexPath.item], size: emojiSize, style: theme.style(forEmojiPart: .cell),
                            background: theme.keyboardBackground)
         }
         return cell

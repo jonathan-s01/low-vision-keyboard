@@ -8,41 +8,11 @@ struct ChooseKeysSection: View {
     var body: some View {
         Section {
             Menu {
-                Button("All keys") { session.choose(.all) }
-                Menu("A row") {
-                    if context.showsNumberRow, session.page == .letters {
-                        Button("Number row") { session.choose(.row(KeyboardGeometry.numberRowIndex)) }
-                    }
-                    ForEach(0..<KeyCatalog.rowCount(page: session.page, context: context), id: \.self) { row in
-                        Button("Row \(row + 1)") { session.choose(.row(row)) }
-                    }
+                if session.page == .emoji {
+                    emojiMenu
+                } else {
+                    keysMenu
                 }
-                Menu("A column") {
-                    ForEach(0..<KeyCatalog.columnCount(page: session.page, context: context), id: \.self) { column in
-                        Button("Column \(column + 1)") { session.choose(.column(column)) }
-                    }
-                }
-                Menu("Alternating rows") {
-                    Button("Rows 1, 3 and so on") { session.choose(.alternatingRows(odd: false)) }
-                    Button("Rows 2, 4 and so on") { session.choose(.alternatingRows(odd: true)) }
-                }
-                Menu("Alternating columns") {
-                    Button("Columns 1, 3 and so on") { session.choose(.alternatingColumns(odd: false)) }
-                    Button("Columns 2, 4 and so on") { session.choose(.alternatingColumns(odd: true)) }
-                }
-                Menu("Checkerboard") {
-                    Button("Checkerboard A, with the top left key") { session.choose(.checkerboard(odd: false)) }
-                    Button("Checkerboard B, the other keys") { session.choose(.checkerboard(odd: true)) }
-                }
-                Button("Vowels") { session.choose(.category(.vowel)) }
-                Button("Consonants") { session.choose(.category(.consonant)) }
-                Button("Numbers") { session.choose(.category(.number)) }
-                Button("Punctuation") { session.choose(.category(.punctuation)) }
-                Button("Action keys") { session.choose(.category(.action)) }
-                Button("Return key as Go, Search, Send and so on") { session.choose(.actionReturn) }
-                Button("Space bar") { session.choose(.category(.space)) }
-                Button("The keys I tapped") { session.chooseTapped() }
-                    .disabled(session.tapped.isEmpty)
             } label: {
                 Label("Choose keys", systemImage: "square.grid.3x3")
                     .frame(minHeight: 44)
@@ -61,7 +31,61 @@ struct ChooseKeysSection: View {
         } header: {
             Text("Which keys")
         } footer: {
-            Text("Rows and columns are counted on the page shown above. Row and column styles depend on the letter layout. If you change the layout in Typing, they may look different.")
+            Text(session.page == .emoji
+                 ? "The emoji keyboard's parts are chosen by tapping them. Individual emoji cannot be styled. Delete and the globe share their style with the other pages. Row and column styles do not reach the emoji keyboard."
+                 : "Rows and columns are counted on the page shown above. Row and column styles depend on the letter layout. If you change the layout in Typing, they may look different.")
+        }
+    }
+
+    @ViewBuilder private var emojiMenu: some View {
+        Button("All emoji keyboard parts") { session.choose(.keys(EmojiPart.allIDs)) }
+        Button("Emoji cells: favourites, recent and others") {
+            session.choose(.keys([EmojiPart.favourite.id, EmojiPart.recent.id, EmojiPart.cell.id]))
+        }
+        Button("Category buttons") {
+            session.choose(.keys([EmojiPart.category.id, EmojiPart.categorySelected.id]))
+        }
+        Button("The keys I tapped") { session.chooseTapped() }
+            .disabled(session.tapped.isEmpty)
+    }
+
+    @ViewBuilder private var keysMenu: some View {
+        Group {
+            Button("All keys") { session.choose(.all) }
+            Menu("A row") {
+                if context.showsNumberRow, session.page == .letters {
+                    Button("Number row") { session.choose(.row(KeyboardGeometry.numberRowIndex)) }
+                }
+                ForEach(0..<KeyCatalog.rowCount(page: session.page, context: context), id: \.self) { row in
+                    Button("Row \(row + 1)") { session.choose(.row(row)) }
+                }
+            }
+            Menu("A column") {
+                ForEach(0..<KeyCatalog.columnCount(page: session.page, context: context), id: \.self) { column in
+                    Button("Column \(column + 1)") { session.choose(.column(column)) }
+                }
+            }
+            Menu("Alternating rows") {
+                Button("Rows 1, 3 and so on") { session.choose(.alternatingRows(odd: false)) }
+                Button("Rows 2, 4 and so on") { session.choose(.alternatingRows(odd: true)) }
+            }
+            Menu("Alternating columns") {
+                Button("Columns 1, 3 and so on") { session.choose(.alternatingColumns(odd: false)) }
+                Button("Columns 2, 4 and so on") { session.choose(.alternatingColumns(odd: true)) }
+            }
+            Menu("Checkerboard") {
+                Button("Checkerboard A, with the top left key") { session.choose(.checkerboard(odd: false)) }
+                Button("Checkerboard B, the other keys") { session.choose(.checkerboard(odd: true)) }
+            }
+            Button("Vowels") { session.choose(.category(.vowel)) }
+            Button("Consonants") { session.choose(.category(.consonant)) }
+            Button("Numbers") { session.choose(.category(.number)) }
+            Button("Punctuation") { session.choose(.category(.punctuation)) }
+            Button("Action keys") { session.choose(.category(.action)) }
+            Button("Return key as Go, Search, Send and so on") { session.choose(.actionReturn) }
+            Button("Space bar") { session.choose(.category(.space)) }
+            Button("The keys I tapped") { session.chooseTapped() }
+                .disabled(session.tapped.isEmpty)
         }
     }
 

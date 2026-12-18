@@ -16,6 +16,23 @@ final class EmojiLayoutTests: XCTestCase {
                            numberRowGap: item.number ? 10 : 0, pageHeight: item.page.height)!
     }
 
+    func testABottomBarHeightKeepsTheBottomEdgeAndTheGridClearOfIt() {
+        for item in cases {
+            let keys = frames(item)
+            let automatic = EmojiPageLayout.make(page: item.page, frames: keys, showsGlobe: true)
+            XCTAssertEqual(automatic, EmojiPageLayout.make(page: item.page, frames: keys, showsGlobe: true, barHeight: 0))
+            let tall = EmojiPageLayout.make(page: item.page, frames: keys, showsGlobe: true, barHeight: 80)
+            for (a, b) in [(tall.search, automatic.search), (tall.delete, automatic.delete),
+                           (tall.globe, automatic.globe), (tall.categories, automatic.categories)] {
+                XCTAssertEqual(a.maxY, b.maxY, accuracy: 0.001)
+                XCTAssertEqual(a.minX, b.minX, accuracy: 0.001)
+                XCTAssertEqual(a.height, min(80, item.page.height / 2), accuracy: 0.001)
+            }
+            XCTAssertLessThanOrEqual(tall.grid.maxY, tall.search.minY + 0.001)
+            XCTAssertFalse(tall.grid.intersects(tall.delete))
+        }
+    }
+
     func testEmojiPageHasSearchAtBottomLeftDeleteAtBottomRightAndNoReturn() {
         for item in cases {
             let keys = frames(item)

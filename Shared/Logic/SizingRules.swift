@@ -214,6 +214,7 @@ extension Theme {
 
     /// The style of a key from the standard layouts, for buttons that aren't on the grid.
     func style(forKeyID id: String) -> ResolvedKeyStyle {
+        if let part = EmojiPart(keyID: id) { return style(forEmojiPart: part) }
         for layout in [KeyboardLayout.letters, .numbers] {
             if let position = layout.position(of: id) {
                 let key = layout.rows[position.row][position.column]

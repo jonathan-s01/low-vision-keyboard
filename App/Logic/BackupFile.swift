@@ -105,6 +105,9 @@ enum BackupFile {
         t.restDelay = ThemeFile.clamp(t.restDelay, 0.1...1, fallback: 0.35)
         t.heightFraction = ThemeFile.clamp(t.heightFraction, 0.25...0.5, fallback: 0.4)
         t.emojiSize = ThemeFile.clamp(t.emojiSize, 24...80, fallback: 44)
+        if t.emojiCategoryBarHeight != 0 {
+            t.emojiCategoryBarHeight = ThemeFile.clamp(t.emojiCategoryBarHeight, TypingSettings.emojiCategoryBarHeightRange, fallback: 0)
+        }
         t.deleteRepeatDelay = ThemeFile.clamp(t.deleteRepeatDelay, 0.2...1.5, fallback: 0.5)
         t.deleteRepeatInterval = ThemeFile.clamp(t.deleteRepeatInterval, 0.03...0.4, fallback: 0.12)
         t.deleteFastDelay = ThemeFile.clamp(t.deleteFastDelay, 1...6, fallback: 2)
