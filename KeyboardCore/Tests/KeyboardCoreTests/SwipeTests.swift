@@ -40,11 +40,15 @@ struct Setup {
     let keyHeight: Double
 
     init(width: Double, height: Double) {
-        geometry = KeyboardGeometry(layout: .letters, size: CGSize(width: width, height: height), spacing: 6)
+        self.init(layout: .letters, width: width, height: height)
+    }
+
+    init(layout: KeyboardLayout, width: Double, height: Double) {
+        geometry = KeyboardGeometry(layout: layout, size: CGSize(width: width, height: height), spacing: 6)
         centers = geometry.letterCenters
-        let q = geometry.keys.first { $0.key.id == "q" }!.frame
-        keyWidth = q.width
-        keyHeight = q.height
+        let letter = geometry.keys.first { $0.key.action == .character("e") }!.frame
+        keyWidth = letter.width
+        keyHeight = letter.height
     }
 
     /// A finger path through the word's letters, a point about every tenth of a key.

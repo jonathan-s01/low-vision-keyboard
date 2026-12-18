@@ -19,6 +19,7 @@ struct ThemesView: View {
                 ForEach(themes) { theme in
                     ThemeRow(theme: theme,
                              arrangement: model.settings.typing.arrangement,
+                             customLayouts: model.settings.typing.customLayouts,
                              isActive: theme.id == model.settings.activeThemeID,
                              isDark: model.settings.darkThemeID == theme.id,
                              canDelete: themes.count > 1,
@@ -126,6 +127,7 @@ struct ThemesView: View {
 struct ThemeRow: View {
     let theme: Theme
     let arrangement: LetterArrangement
+    var customLayouts = CustomLayouts()
     let isActive: Bool
     let isDark: Bool
     let canDelete: Bool
@@ -145,7 +147,7 @@ struct ThemeRow: View {
                 if isDark {
                     Label("Used in dark mode", systemImage: "moon.fill").font(.subheadline)
                 }
-                ThemeThumbnail(theme: theme, arrangement: arrangement)
+                ThemeThumbnail(theme: theme, arrangement: arrangement, customLayouts: customLayouts)
             }
             .accessibilityElement(children: .combine)
             ViewThatFits(in: .horizontal) {

@@ -107,7 +107,7 @@ struct EmojiSearchLayout: Equatable {
     static func make(page: CGSize, frames: PageKeyFrames?) -> EmojiSearchLayout {
         var layout = EmojiSearchLayout()
         guard page.width > 0, page.height > 0, let frames,
-              let q = frames.all["q"] else { return layout }
+              let q = frames.all["q"] ?? frames.topKey else { return layout }
         let gap = Self.gap
         let topHeight = max(q.minY - frames.spacing / 2 - gap / 2, 0)
         layout.top = CGRect(x: 0, y: 0, width: page.width, height: topHeight)

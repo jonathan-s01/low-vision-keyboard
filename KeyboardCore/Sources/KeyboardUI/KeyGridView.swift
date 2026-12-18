@@ -158,7 +158,7 @@ public final class KeyGridView: UIView {
                 outline.stroke()
             }
         }
-        if placed.key.id == "page.tools", drawSymbol(KeyboardLayout.moreSymbolName, in: placed.frame, style: style) {
+        if placed.key.action == .page(.tools), drawSymbol(KeyboardLayout.moreSymbolName, in: placed.frame, style: style) {
             return
         }
         drawLabel(label(for: placed.key), in: placed.frame, style: style)

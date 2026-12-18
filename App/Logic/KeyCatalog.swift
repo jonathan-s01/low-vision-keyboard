@@ -12,14 +12,18 @@ struct KeyEntry: Hashable {
 struct KeyContext: Hashable {
     var showsNumberRow = false
     var arrangement = LetterArrangement.qwerty
+    var customLayouts = CustomLayouts()
 
-    init(showsNumberRow: Bool = false, arrangement: LetterArrangement = .qwerty) {
+    init(showsNumberRow: Bool = false, arrangement: LetterArrangement = .qwerty,
+         customLayouts: CustomLayouts = CustomLayouts()) {
         self.showsNumberRow = showsNumberRow
         self.arrangement = arrangement
+        self.customLayouts = customLayouts
     }
 
     init(_ typing: TypingSettings) {
-        self.init(showsNumberRow: typing.showsNumberRow, arrangement: typing.arrangement)
+        self.init(showsNumberRow: typing.showsNumberRow, arrangement: typing.arrangement,
+                  customLayouts: typing.customLayouts)
     }
 }
 
@@ -65,6 +69,7 @@ extension LetterArrangement {
         switch self {
         case .qwerty: "QWERTY"
         case .wide: "Wide keys, A to Z"
+        case .custom: "Custom"
         }
     }
 }
@@ -80,7 +85,7 @@ enum KeyCatalog {
 
     static func layout(page: KeyboardPage, context: KeyContext) -> KeyboardLayout? {
         if page == .emoji { return .emojiKeyboard }
-        return KeyboardLayout.layout(for: page, arrangement: context.arrangement)
+        return KeyboardLayout.layout(for: page, arrangement: context.arrangement, custom: context.customLayouts)
     }
 
     static func entries(page: KeyboardPage, context: KeyContext) -> [KeyEntry] {

@@ -266,7 +266,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     }
 
     private var letterLayout: KeyboardLayout {
-        KeyboardLayout.layout(for: .letters, arrangement: settings.typing.arrangement) ?? .letters
+        settings.typing.layout(for: .letters) ?? .letters
     }
 
     /// The More and saved text pages put delete, ABC and the globe where the letters page has
@@ -287,10 +287,14 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private var letterRowCount: Int { letterLayout.rows.count + (settings.typing.showsNumberRow ? 1 : 0) }
 
     private func pageLayout(_ page: KeyboardPage) -> KeyboardLayout? {
-        guard page == .numbers else { return KeyboardLayout.layout(for: page, arrangement: settings.typing.arrangement) }
+        guard page == .numbers else { return settings.typing.layout(for: page) }
         let rowHeight = content.lettersSize.height / Double(max(letterRowCount, 1))
         // Before the first layout there is no height yet, so the full page is used.
-        return content.lettersSize.height > 0 ? KeyboardLayout.numbersLayout(letterRowHeight: rowHeight) : .numbers
+        guard content.lettersSize.height > 0 else {
+            return settings.typing.arrangement == .custom ? settings.typing.layout(for: .numbers) : .numbers
+        }
+        return KeyboardLayout.numbersLayout(letterRowHeight: rowHeight, arrangement: settings.typing.arrangement,
+                                            custom: settings.typing.customLayouts)
     }
 
     private func updateHeight() {
@@ -327,7 +331,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         if page != .tools { toolsPage.resetToTools() }
         // The strip belongs to the letters page. The other pages use its room.
         strip.isHidden = !settings.typing.showsPreviewStrip || layout == nil
-        keyGrid.hiddenKeyIDs = needsInputModeSwitchKey ? [] : ["nextKeyboard"]
+        // Hidden by action, so a custom copy of the globe key goes too.
+        keyGrid.hiddenKeyIDs = needsInputModeSwitchKey ? []
+            : Set(layout?.rows.joined().filter { $0.action == .nextKeyboard }.map(\.id) ?? [])
         for bar in [savedPage.bar, toolsPage.bar] { bar.showsNextKeyboard = needsInputModeSwitchKey }
         toolsPage.showsNextKeyboard = needsInputModeSwitchKey
         toolsPage.canPaste = hasFullAccess
@@ -457,7 +463,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private func neighbors() -> [Character: Set<Character>] {
         let size = keyGrid.bounds.size
         let typing = settings.typing
-        let key = [String(describing: size), typing.arrangement.rawValue, "\(theme.keySpacing)", "\(typing.showsNumberRow)",
+        let key = [String(describing: size), typing.arrangement.rawValue, String(letterLayout.hashValue), "\(theme.keySpacing)", "\(typing.showsNumberRow)",
                    "\(theme.numberRowGap)"]
         if let cachedNeighbors, cachedNeighbors.key == key { return cachedNeighbors.map }
         let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: theme.keySpacing,
