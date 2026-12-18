@@ -33,6 +33,9 @@ struct TypingView: View {
                               detail: "Applies when you delete straight after a swipe.",
                               isOn: model.binding(\.typing.deleteRemovesSwipedWord))
                     .disabled(!typing.allowsSwipe)
+                SettingToggle(title: "Ignore more than one finger",
+                              detail: "While two or more fingers touch the keys, nothing types, so Zoom gestures don't press keys. Turn off if you type fast with both thumbs.",
+                              isOn: model.binding(\.typing.ignoresMultipleFingers))
             } header: {
                 Text("How keys type")
             }

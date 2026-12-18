@@ -91,6 +91,9 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     /// With VoiceOver on, hands touches straight to the keys so typing and swiping work as with
     /// VoiceOver off. The keyboard's own speech then says the keys.
     public var directTouchWithVoiceOver = false
+    /// When a second finger touches the keys, nothing types until every finger lifts, so Zoom gestures
+    /// and a resting hand don't press keys. Off lets two thumbs overlap while typing fast.
+    public var ignoresMultipleFingers = true
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
     /// The emoji keyboard's own height, as a share of the screen's height, from 0.25 to 0.6.

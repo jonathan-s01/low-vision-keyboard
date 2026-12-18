@@ -127,6 +127,7 @@ struct TouchPolicy: Equatable {
     var deleteFastDelay: Double
     var speakLastWordDelay: Double
     var savedTextHoldDelay: Double
+    var ignoresMultipleFingers: Bool
 
     init(_ typing: TypingSettings) {
         allowsSwipe = typing.allowsSwipe
@@ -137,6 +138,7 @@ struct TouchPolicy: Equatable {
         deleteFastDelay = max(typing.deleteFastDelay, 0.2)
         speakLastWordDelay = max(typing.speakLastWordDelay, 0.1)
         savedTextHoldDelay = max(typing.savedTextHoldDelay, 0.2)
+        ignoresMultipleFingers = typing.ignoresMultipleFingers
     }
 
     /// Holds start after the rest delay, so resting always means exploring first.

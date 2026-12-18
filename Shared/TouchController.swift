@@ -69,12 +69,22 @@ final class TouchController {
     private var deduper = CommitDeduper()
     private var sessions: [ObjectIdentifier: Session] = [:]
     private var order: [ObjectIdentifier] = []
+    /// Set when a second finger lands, so a Zoom gesture or a resting hand types nothing. Cleared once
+    /// every finger has lifted.
+    private var ignoringFingers = false
 
     private var geometry: KeyboardGeometry { geometryProvider() }
 
     // MARK: Events
 
     func began(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        if policy.ignoresMultipleFingers, ignoringFingers || Self.fingersDown(event, fallback: touches) > 1 {
+            if !ignoringFingers {
+                cancelAll()
+                ignoringFingers = true
+            }
+            return
+        }
         for touch in touches {
             let point = touch.location(in: view)
             guard let key = geometry.key(at: point) else { continue }
@@ -103,6 +113,7 @@ final class TouchController {
     }
 
     func moved(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        guard !ignoringFingers else { return }
         for touch in touches {
             guard let session = sessions[ObjectIdentifier(touch)] else { continue }
             let point = touch.location(in: view)
@@ -144,6 +155,7 @@ final class TouchController {
     }
 
     func ended(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        if ignoringFingers { return releaseIgnoredFingers(event) }
         for touch in touches {
             let id = ObjectIdentifier(touch)
             guard let session = sessions[id] else { continue }
@@ -173,6 +185,7 @@ final class TouchController {
     }
 
     func cancelled(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        if ignoringFingers { return releaseIgnoredFingers(event) }
         for touch in touches {
             let id = ObjectIdentifier(touch)
             guard let session = sessions[id] else { continue }
@@ -180,6 +193,16 @@ final class TouchController {
             remove(id)
         }
         publishPressed()
+    }
+
+    /// Fingers still on the glass. The event knows every touch, including ones off the keys.
+    private static func fingersDown(_ event: UIEvent?, fallback: Set<UITouch>) -> Int {
+        guard let all = event?.allTouches else { return fallback.count }
+        return all.filter { $0.phase != .ended && $0.phase != .cancelled }.count
+    }
+
+    private func releaseIgnoredFingers(_ event: UIEvent?) {
+        if Self.fingersDown(event, fallback: []) == 0 { ignoringFingers = false }
     }
 
     /// For when the keyboard disappears or the page changes.

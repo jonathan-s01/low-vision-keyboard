@@ -17,14 +17,14 @@ extension KeyboardLayout {
         bottomRow(switchTo: .numbers, label: "123", spoken: "numbers"),
     ])
 
-    /// Apple's numbers page, with a row of common symbols under the digits and the bottom symbol row
-    /// padded to ten key widths, so every key is as wide as a letter key. No symbol appears twice.
+    /// Apple's numbers page, with a row of common symbols under the digits. The bottom symbol row has
+    /// six keys, so each is wider than a letter key and easier to hit. The ellipsis is on the symbols page.
     public static let numbers = KeyboardLayout(page: .numbers, rows: [
         "1234567890".map(symbol),
         "#%*+=~<>€£".map(symbol),
         "-/:;()$&@\"".map(symbol),
         [pageKey(.symbols, label: "#+=", spoken: "more symbols", width: 1.5)]
-            + ".,?!'…_".map(symbol) + [backspace],
+            + ".,?!'_".map(lastRowSymbol) + [backspace],
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 
@@ -72,11 +72,20 @@ extension KeyboardLayout {
                    category: "aeiou".contains(character) ? .vowel : .consonant)
     }
 
+    /// The numbers page's last symbol row has six keys sharing the room of seven.
+    private static func lastRowSymbol(_ character: Character) -> Key {
+        symbol(character, width: 7.0 / 6)
+    }
+
     private static func symbol(_ character: Character) -> Key {
+        symbol(character, width: 1)
+    }
+
+    private static func symbol(_ character: Character, width: Double) -> Key {
         let text = String(character)
         return Key(id: text, label: text, spokenName: CharacterNames.spokenName(for: text),
                    action: .character(text),
-                   category: character.isNumber ? .number : .punctuation)
+                   category: character.isNumber ? .number : .punctuation, width: width)
     }
 
     private static func pageKey(_ page: KeyboardPage, label: String, spoken: String,
