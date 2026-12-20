@@ -333,6 +333,20 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
 
     // MARK: Geometry
 
+    /// The gap between rows of letter keys, in the units of `letterCenters`. Keys can be much taller than
+    /// wide. Falls back to `keyWidth`. Swipe practice uses it too, so it measures like the decoder.
+    public static func rowHeight(letterCenters centers: [Character: CGPoint], keyWidth: Double) -> Double {
+        var ys = Set<Double>()
+        for (character, point) in centers {
+            guard let ascii = character.lowercased().first?.asciiValue,
+                  ascii >= UInt8(ascii: "a"), ascii <= UInt8(ascii: "z") else { continue }
+            ys.insert(point.y.rounded())
+        }
+        let sorted = ys.sorted()
+        let gaps = zip(sorted, sorted.dropFirst()).map { $1 - $0 }.filter { $0 > keyWidth * 0.3 }
+        return gaps.min() ?? keyWidth
+    }
+
     /// Letter centres in key units: x in key widths, y in row heights.
     private struct KeySpace {
         var centres = [SIMD2<Double>?](repeating: nil, count: 26)
@@ -343,16 +357,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         @_optimize(speed)
         init(centers: [Character: CGPoint], keyWidth: Double) {
             self.keyWidth = keyWidth
-            var ys = Set<Double>()
-            for (character, point) in centers {
-                guard let ascii = character.lowercased().first?.asciiValue,
-                      ascii >= UInt8(ascii: "a"), ascii <= UInt8(ascii: "z") else { continue }
-                ys.insert(point.y.rounded())
-            }
-            // The gap between rows. Keys can be much taller than wide.
-            let sorted = ys.sorted()
-            let gaps = zip(sorted, sorted.dropFirst()).map { $1 - $0 }.filter { $0 > keyWidth * 0.3 }
-            rowHeight = gaps.min() ?? keyWidth
+            rowHeight = TemplateSwipeDecoder.rowHeight(letterCenters: centers, keyWidth: keyWidth)
             for (character, point) in centers {
                 guard let ascii = character.lowercased().first?.asciiValue,
                       ascii >= UInt8(ascii: "a"), ascii <= UInt8(ascii: "z") else { continue }

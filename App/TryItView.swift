@@ -10,6 +10,8 @@ struct TryItView: View {
     private let checks = [
         "Tapping: tap some letters. Each one should type when you lift your finger.",
         "Swiping: slide through the letters of a word, then lift. Check the word and the other choices.",
+        "Swipe practice: in Typing, open Swipe practice and swipe the words shown. The keyboard drawn there should be the same size and in the same place as the real one. Put a second finger down, or zoom: that swipe must not count. With VoiceOver, the area reads as one swipe area and each word is announced. Stop and see the result, check the words and the toggle, then delete the practice swipes: the correction should go back to zero.",
+        "Swipe offers another word: swipe \"into\", delete it, then swipe \"into\" again. The second time the large preview strip should offer another word, not the same one again.",
         "Deleting: delete one letter, then hold delete. Delete straight after a swipe.",
         "Delete to the start: type a few words, hold delete until they are gone. It should stop by itself, with one longer, stronger buzz and no more key buzzes or speech. Try again with text after the cursor, and across several lines.",
         "Delete by words: hold delete for about two seconds. It should switch from letters to whole words, speaking each word. Change the wait in Typing, under Delete key.",

@@ -15,6 +15,7 @@ Status: early and in daily testing on an iPhone 15 Pro Max. It isn't on the App 
 
 **Typing**
 - Swipe typing that uses the previous word to guess better, and autocorrect that leaves your own text replacements alone
+- Optional swipe practice: swipe 30 words and, only if it clearly helps, the keyboard corrects for landing a little high, low, left or right
 - Labels in capitals by default, switchable
 - An arrows page with cursor keys, word jumps, speak word and sentence, paste and read all
 - Saved text for things you type often, like email addresses
@@ -33,7 +34,7 @@ Apple's dictation button stays available in the bar below the keyboard.
 
 ## Privacy
 
-The keyboards contain no network code. Typed text is never saved or logged. Speech, sounds, vibration, paste and saving recents need Full Access, and the app explains what each one uses it for. Don't put passwords in saved text. Backup files include your saved text.
+The keyboards contain no network code. Typed text is never saved or logged. Swipe practice keeps only its own practice words' swipes, in the app on this phone, outside backups, and you can delete them. Speech, sounds, vibration, paste and saving recents need Full Access, and the app explains what each one uses it for. Don't put passwords in saved text. Backup files include your saved text.
 
 ## Install
 

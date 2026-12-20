@@ -549,10 +549,15 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         let geometry = keyGrid.geometry
         // The decoder compares the path with the key centres, so both must use the grid's space.
         // The surface and the grid share one frame today, and converting keeps it true if they stop.
-        let points = points.map { surface.convert($0, to: keyGrid) }
+        let converted = points.map { surface.convert($0, to: keyGrid) }
         // Key pitch (key plus gap) matches the distance between key centres the decoder was tuned on.
+        let keyWidth = Double(geometry.letterKeyWidth) + theme.keySpacing
+        // Swipe practice found where this person lands. Only the decoder sees the corrected path: taps
+        // and the trail stay where the finger was.
+        let points = settings.typing.swipeOffset.subtracted(from: converted, keyWidth: keyWidth,
+                                                            letterCenters: geometry.letterCenters)
         words.decode(path: points, times: times, letterCenters: geometry.letterCenters,
-                     keyWidth: Double(geometry.letterKeyWidth) + theme.keySpacing, limit: 4,
+                     keyWidth: keyWidth, limit: 4,
                      previousWord: previousWord, rejected: rejected) { [weak self] candidates in
             self?.text.completeSwipe(slot, candidates: candidates)
         }

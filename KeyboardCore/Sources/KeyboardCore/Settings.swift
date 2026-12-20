@@ -82,6 +82,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var swipeTrailWidth = 8.0
     /// How long a finger rests before sliding finds keys instead of swiping a word.
     public var restDelay = 0.35
+    /// Where this person's swipes land, found by Swipe practice. Taken off a swipe before it is decoded.
+    public var swipeOffset = SwipeOffset.zero
     public var deleteRemovesSwipedWord = true
     public var automaticCapitals = true
     public var doubleSpacePeriod = true

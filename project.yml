@@ -21,7 +21,8 @@ targets:
   AccessibleKeyboard:
     type: application
     platform: iOS
-    sources: [App]
+    # SizingRules is shared with the keyboard so swipe practice sizes its keys the same way.
+    sources: [App, Shared/Logic/SizingRules.swift]
     dependencies:
       - target: Keyboard
       - target: Emoji

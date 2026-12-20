@@ -36,6 +36,17 @@ struct TypingView: View {
                               detail: "Rest your finger this long, then slide to find a key. Moving straight away swipes a word.",
                               value: model.binding(\.typing.restDelay), range: 0.1...1, step: 0.05)
                     .disabled(!typing.allowsSwipe)
+                NavigationLink(value: Destination.swipePractice) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Swipe practice")
+                        Text(typing.swipeOffset.isZero
+                             ? "Swipe about 30 words to find out whether you land a little high, low, left or right, and fix it."
+                             : "A correction is on. \(SwipePracticeWords.describe(typing.swipeOffset))")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .disabled(!typing.allowsSwipe)
                 SettingToggle(title: "Delete removes a whole swiped word",
                               detail: "Applies when you delete straight after a swipe.",
                               isOn: model.binding(\.typing.deleteRemovesSwipedWord))
