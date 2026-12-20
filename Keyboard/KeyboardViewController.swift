@@ -32,6 +32,8 @@ private final class FillView: UIView {
 
 final class KeyboardViewController: UIInputViewController, TouchControllerDelegate {
     private var settings = KeyboardSettings()
+    /// The person's own typo fixes, read from the shared container each time settings are applied.
+    private var personalCorrections: PersonalCorrections?
     private var theme = Theme.starters[0]
     private var lexiconRequested = false
     private var themeOverride: (active: UUID?, dark: UUID?) = (nil, nil)
@@ -179,6 +181,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         text.onChange = { [weak self] in self?.refreshState() }
         text.onNextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
         text.correctorProvider = { [weak self] in self?.words.readyCorrector() }
+        text.personalProvider = { [weak self] in self?.personalCorrections }
         text.neighborsProvider = { [weak self] in self?.neighbors() ?? [:] }
         touches.delegate = self
         touches.geometryProvider = { [weak self] in
@@ -242,6 +245,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         keyGrid.labelCase = typing.labelCase
         touches.policy = TouchPolicy(typing)
         text.settings = settings
+        personalCorrections = typing.autocorrect && typing.personalCorrections
+            ? PersonalCorrectionsStore.shared()?.load() : nil
         speech.settings = settings.speech
         speech.directTouch = typing.directTouchWithVoiceOver
         surface.setDirectTouch(typing.directTouchWithVoiceOver)
