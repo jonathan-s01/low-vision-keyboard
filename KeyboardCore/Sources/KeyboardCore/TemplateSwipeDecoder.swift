@@ -4,34 +4,43 @@ import Foundation
 /// Matches a swipe against a template path for each word (the SHARK2 idea).
 /// Distances are in key widths, vertical ones in row heights, so screen size doesn't matter.
 public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
-    /// Values to tune. The defaults were tuned on synthetic swipes.
+    /// How much each clue counts. Fitted together on 21,000 real swipes (see notes/research-swipe.md), so
+    /// a score is close to the log of a word's chance. Distances are squared, in key widths and row heights.
     public struct Tuning: Sendable {
         public var sampleCount = 48
-        /// Gaussian widths. The shape one is in bounding-box sides, the others in key widths.
-        /// An infinite width switches that part off.
-        public var shapeSigma = 0.1
-        public var locationSigma = 1.0
-        /// Distance from the swipe's start and end to the word's first and last key.
-        public var endpointSigma = 0.8
+        /// From the swipe's first and last points to the word's first and last keys.
+        public var startX = 2.12, startY = 3.62, endX = 0.33, endY = 2.45
+        /// Between the swipe and the word's path, point by point.
+        public var locationX = 0.26, locationY = 5.99
+        /// The same after both are moved and scaled to one size.
+        public var shape = 38.0
+        /// From the swipe back to the word's own path, which punishes left-out corners.
+        public var pathFit = 2.82
         /// How close the swipe comes to each letter, in order.
-        public var passSigma = 0.8
+        public var pass = 2.6
         /// A letter further than this from the swipe costs no more than this.
         public var passCap = 1.2
-        /// Distance from the swipe back to the word's own path, which punishes left-out corners.
-        public var pathFitSigma = 1.0
-        /// How much log word frequency counts against the path match.
-        public var frequencyWeight = 0.2
+        /// Passing a letter fast costs up to this much, as fingers slow down at letters they mean.
+        public var passSpeed = 0.25
+        /// Slow stretches of the swipe should be near the word's letters.
+        public var slowFit = 3.5
+        /// Every letter passed adds this, or long words would never win.
+        public var perLetter = 1.35
+        /// The swipe and the word's path should be about as long.
+        public var lengthRatio = 5.72
+        /// How much log word count counts.
+        public var frequencyWeight = 0.72
         /// How much the previous word counts. 0 switches it off. See `bigramMix`.
-        public var bigramWeight = 0.35
+        public var bigramWeight = 1.01
         /// Share of a word's probability that comes from the previous word, the rest being how
         /// common the word is anyway. The bonus is `bigramWeight * ln(1 - mix + mix * P(word | previous) / P(word))`.
         public var bigramMix = 0.5
         /// Extra weight of samples at the swipe's own corners.
         public var cornerWeight = 2.0
         /// How many nearest keys the first and last letters may be.
-        public var endKeys = 4
+        public var endKeys = 8
         /// First and last keys further than this from the swipe's ends are skipped.
-        public var endReach = 2.2
+        public var endReach = 3.46
         public init() {}
     }
 
@@ -135,9 +144,15 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         candidates(for: path, letterCenters: letterCenters, keyWidth: keyWidth, limit: limit, previousWord: nil)
     }
 
-    @_optimize(speed)
     public func candidates(for path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double,
                            limit: Int, previousWord: String?) -> [SwipeCandidate] {
+        candidates(for: path, times: nil, letterCenters: letterCenters, keyWidth: keyWidth, limit: limit,
+                   previousWord: previousWord)
+    }
+
+    @_optimize(speed)
+    public func candidates(for path: [CGPoint], times: [Double]?, letterCenters: [Character: CGPoint],
+                           keyWidth: Double, limit: Int, previousWord: String?) -> [SwipeCandidate] {
         guard path.count >= 2, keyWidth > 0, limit > 0, !words.isEmpty else { return [] }
         let space = KeySpace(centers: letterCenters, keyWidth: keyWidth)
         guard space.count >= 2 else { return [] }
@@ -149,6 +164,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         let count = t.sampleCount
         let sampled = Self.resample(points, count: count)
         let shape = Self.normalisedShape(sampled)
+        let slowness = Self.slowness(points, times: times, count: count)
         let start = points[0], end = points[points.count - 1]
         let first = space.nearest(to: start, count: t.endKeys)
         let last = space.nearest(to: end, count: t.endKeys)
@@ -166,17 +182,19 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
             }
         }
         let weightTotal = weights.reduce(0, +)
+        let slowTotal = slowness.reduce(0, +)
+        // Above 0 where the finger was slower than its average, below 0 where it was faster.
+        let slowShare = slowness.map { $0 / slowTotal - 1 / Double(count) }
+        let hurry = slowness.map { t.passSpeed / (0.3 + $0) }
+        // The most one letter can add to a score, for skipping words that can't win.
+        let letterBest = max(t.perLetter - t.pass * (hurry.min() ?? 0), 0)
 
-        let shapeScale = 1 / (2 * t.shapeSigma * t.shapeSigma)
-        let locationScale = 1 / (2 * t.locationSigma * t.locationSigma)
-        let endpointScale = 1 / (2 * t.endpointSigma * t.endpointSigma)
-        let passScale = 1 / (2 * t.passSigma * t.passSigma)
-        let fitScale = 1 / (2 * t.pathFitSigma * t.pathFitSigma)
         let reachSquared = t.endReach * t.endReach
         let capSquared = t.passCap * t.passCap
         let context = t.bigramWeight > 0 ? bigrams?.context(previousWord: previousWord) : nil
         let unseenBonus = t.bigramWeight * log(max(1 - t.bigramMix, 1e-9))
 
+        // The best so far, best first, never more than `limit`.
         var best: [(score: Double, index: Int)] = []
         var template = [SIMD2<Double>]()
         var resampled = [SIMD2<Double>](repeating: .zero, count: count)
@@ -195,51 +213,15 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                     }
                     if missing { continue }
                     let d0 = template[0] - start, d1 = template[template.count - 1] - end
-                    let startSquared = d0.x * d0.x + d0.y * d0.y, endSquared = d1.x * d1.x + d1.y * d1.y
-                    if startSquared > reachSquared || endSquared > reachSquared { continue }
+                    if d0.x * d0.x + d0.y * d0.y > reachSquared || d1.x * d1.x + d1.y * d1.y > reachSquared { continue }
                     let templateLength = Self.length(of: template)
                     // Cutting corners shortens a swipe, wobble lengthens it.
                     if pathLength < templateLength * 0.55 - 1 || pathLength > templateLength * 1.9 + 2 { continue }
 
-                    var score = -(startSquared + endSquared) * endpointScale
-                    if template.count == 1 { template.append(template[0]) }
-                    Self.resample(template, count: count, into: &resampled)
-                    var location = 0.0
-                    for i in 0..<count {
-                        let d = resampled[i] - sampled[i]
-                        location += weights[i] * (d.x * d.x + d.y * d.y)
-                    }
-                    location /= weightTotal
-                    score -= location * locationScale
-                    if templateLength > 0.01, let shape {
-                        let (cx, cy, side) = Self.centroidAndSide(resampled)
-                        var sum = 0.0
-                        for i in 0..<count {
-                            let dx = (resampled[i].x - cx) / side - shape[i].x
-                            let dy = (resampled[i].y - cy) / side - shape[i].y
-                            sum += weights[i] * (dx * dx + dy * dy)
-                        }
-                        score -= sum / weightTotal * shapeScale
-                    }
-                    if passScale > 0 {
-                        // Each letter in order takes the closest sample at or after the previous one's.
-                        for (n, letter) in letters[range].enumerated() {
-                            let centre = space.centres[Int(letter)]!
-                            var running = Double.infinity
-                            for j in 0..<count {
-                                if n > 0 { running = min(running, previous[j]) } else { running = 0 }
-                                let d = sampled[j] - centre
-                                current[j] = running + min(d.x * d.x + d.y * d.y, capSquared)
-                            }
-                            swap(&previous, &current)
-                        }
-                        score -= (previous.min() ?? 0) * passScale
-                    }
-                    if fitScale > 0 {
-                        var sum = 0.0
-                        for i in 0..<count { sum += weights[i] * Self.squaredDistance(from: sampled[i], toPolyline: template) }
-                        score -= sum / weightTotal * fitScale
-                    }
+                    var score = -d0.x * d0.x * t.startX - d0.y * d0.y * t.startY
+                        - d1.x * d1.x * t.endX - d1.y * d1.y * t.endY
+                    let ratioLog = log((pathLength + 1) / (templateLength + 1))
+                    score -= ratioLog * ratioLog * t.lengthRatio
                     score += t.frequencyWeight * Double(logCounts[index])
                     if let context {
                         if let cost = context.cost(of: index) {
@@ -249,12 +231,91 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                             score += unseenBonus
                         }
                     }
-                    best.append((score, index))
+                    // Everything below only lowers the score, apart from what each letter adds.
+                    let full = best.count == limit
+                    if full, score + Double(range.count) * letterBest <= best[limit - 1].score { continue }
+                    score += Double(range.count) * t.perLetter
+
+                    if template.count == 1 { template.append(template[0]) }
+                    // Each letter in order takes the best sample at or after the previous one's.
+                    for (n, letter) in letters[range].enumerated() {
+                        let centre = space.centres[Int(letter)]!
+                        var running = Double.infinity
+                        for j in 0..<count {
+                            if n > 0 { running = min(running, previous[j]) } else { running = 0 }
+                            let d = sampled[j] - centre
+                            current[j] = running + min(d.x * d.x + d.y * d.y, capSquared) + hurry[j]
+                        }
+                        swap(&previous, &current)
+                    }
+                    score -= (previous.min() ?? 0) * t.pass
+
+                    Self.resample(template, count: count, into: &resampled)
+                    var across = 0.0, down = 0.0
+                    for i in 0..<count {
+                        let d = resampled[i] - sampled[i]
+                        across += weights[i] * d.x * d.x
+                        down += weights[i] * d.y * d.y
+                    }
+                    score -= (across * t.locationX + down * t.locationY) / weightTotal
+                    if templateLength > 0.01, let shape {
+                        let (cx, cy, side) = Self.centroidAndSide(resampled)
+                        var sum = 0.0
+                        for i in 0..<count {
+                            let dx = (resampled[i].x - cx) / side - shape[i].x
+                            let dy = (resampled[i].y - cy) / side - shape[i].y
+                            sum += weights[i] * (dx * dx + dy * dy)
+                        }
+                        score -= sum / weightTotal * t.shape
+                    }
+                    var fit = 0.0, slow = 0.0
+                    for i in 0..<count {
+                        fit += weights[i] * Self.squaredDistance(from: sampled[i], toPolyline: template)
+                        var nearest = 2.0
+                        for centre in template {
+                            let d = sampled[i] - centre
+                            nearest = min(nearest, d.x * d.x + d.y * d.y)
+                        }
+                        slow += slowShare[i] * nearest
+                    }
+                    score -= fit / weightTotal * t.pathFit + slow * t.slowFit
+
+                    if full, score <= best[limit - 1].score { continue }
+                    if full { best.removeLast() }
+                    best.insert((score, index), at: best.firstIndex { $0.score < score } ?? best.count)
                 }
             }
         }
-        best.sort { $0.score > $1.score }
-        return best.prefix(limit).map { SwipeCandidate(word: words[$0.index], score: $0.score) }
+        return best.map { SwipeCandidate(word: words[$0.index], score: $0.score) }
+    }
+
+    /// How slowly the finger moved at each of `count` equally spaced points: 1 is its average, 2 twice as
+    /// slow. All 1 without usable times.
+    private static func slowness(_ points: [SIMD2<Double>], times: [Double]?, count: Int) -> [Double] {
+        let even = [Double](repeating: 1, count: count)
+        guard let times, times.count == points.count, let began = times.first, let ended = times.last,
+              ended - began > 0.01 else { return even }
+        var travelled = [0.0]
+        for i in 1..<points.count {
+            let d = points[i] - points[i - 1]
+            travelled.append(travelled[i - 1] + (d.x * d.x + d.y * d.y).squareRoot())
+        }
+        guard let total = travelled.last, total > 1e-9 else { return even }
+        var at = [Double]()
+        var segment = 1
+        for i in 0..<count {
+            let target = total * Double(i) / Double(count - 1)
+            while segment < points.count - 1, travelled[segment] < target { segment += 1 }
+            let length = travelled[segment] - travelled[segment - 1]
+            let part = length > 1e-12 ? min(max((target - travelled[segment - 1]) / length, 0), 1) : 0
+            at.append(times[segment - 1] + (times[segment] - times[segment - 1]) * part)
+        }
+        let average = (at[count - 1] - at[0]) / Double(count - 1)
+        guard average > 0 else { return even }
+        return (0..<count).map { i in
+            let a = max(i - 1, 0), b = min(i + 1, count - 1)
+            return min(max(at[b] - at[a], 0) / Double(b - a) / average, 6)
+        }
     }
 
     @_optimize(speed)

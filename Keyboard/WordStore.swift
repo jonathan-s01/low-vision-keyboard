@@ -47,14 +47,15 @@ final class WordStore: @unchecked Sendable {
         lock.unlock()
     }
 
-    func decode(path: [CGPoint], letterCenters: [Character: CGPoint], keyWidth: Double, limit: Int,
-                previousWord: String? = nil,
+    func decode(path: [CGPoint], times: [TimeInterval], letterCenters: [Character: CGPoint], keyWidth: Double, limit: Int,
+                previousWord: String? = nil, rejected: [String] = [],
                 completion: @escaping @MainActor @Sendable ([SwipeCandidate]) -> Void) {
         decodeQueue.async { [self] in
-            let result = loadedDecoder()?.candidates(for: path, letterCenters: letterCenters,
+            let result = loadedDecoder()?.candidates(for: path, times: times, letterCenters: letterCenters,
                                                      keyWidth: keyWidth, limit: limit,
                                                      previousWord: previousWord) ?? []
-            DispatchQueue.main.async { MainActor.assumeIsolated { completion(result) } }
+            let ranked = SwipeRetry.rerank(result, rejected: rejected)
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(ranked) } }
         }
     }
 

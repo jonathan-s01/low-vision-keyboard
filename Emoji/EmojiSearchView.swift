@@ -197,7 +197,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
         refreshResults()
     }
 
-    func touchSwipe(_ points: [CGPoint], finished: Bool) {}
+    func touchSwipe(_ points: [CGPoint], times: [TimeInterval], finished: Bool) {}
     func touchSwipeCancelled() {}
     func touchCursorBegan() {}
     func touchCursorMoved(by offset: Int) {}

@@ -1,0 +1,6 @@
+# Words that web pages use far more than people type. fix_web_counts.py lowers their counts.
+# One line per group: how much to take off the log count (times 10), then the words.
+20 info copyright privacy faq faqs login signup sitemap homepage webmaster newsletter disclaimer rss html xml php sql pdf url urls http linux unix ebay paypal usd thumbnail thumbnails inc ltd llc isbn toolbar checkout
+20 jan feb apr jun jul aug sep sept oct nov dec
+10 page search site web contact services links click products browse posted hotels forum forums reviews listings categories archives advertise advertising
+40 pussy porn porno milf milfs nude nudes tits xxx cum blowjob blowjobs shemale shemales hentai bukkake upskirt upskirts gangbang cunt cumshot cumshots dildo dildos anal orgy tranny bestiality boobs

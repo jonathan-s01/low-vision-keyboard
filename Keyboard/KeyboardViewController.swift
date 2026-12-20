@@ -534,7 +534,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         feedback.play(.end)
     }
 
-    func touchSwipe(_ points: [CGPoint], finished: Bool) {
+    func touchSwipe(_ points: [CGPoint], times: [TimeInterval], finished: Bool) {
         guard finished else {
             surface.showTrail(points, width: CGFloat(settings.typing.swipeTrailWidth),
                               color: UIColor(theme.base.text), edge: UIColor(theme.base.text.bestTextColor))
@@ -544,15 +544,16 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         guard points.count > 1 else { return }
         feedback.play(.letter)
         let previousWord = text.previousWordForSwipe()
+        let rejected = text.rejectedForSwipe()
         let slot = text.reserveSwipe()
         let geometry = keyGrid.geometry
         // The decoder compares the path with the key centres, so both must use the grid's space.
         // The surface and the grid share one frame today, and converting keeps it true if they stop.
         let points = points.map { surface.convert($0, to: keyGrid) }
         // Key pitch (key plus gap) matches the distance between key centres the decoder was tuned on.
-        words.decode(path: points, letterCenters: geometry.letterCenters,
+        words.decode(path: points, times: times, letterCenters: geometry.letterCenters,
                      keyWidth: Double(geometry.letterKeyWidth) + theme.keySpacing, limit: 4,
-                     previousWord: previousWord) { [weak self] candidates in
+                     previousWord: previousWord, rejected: rejected) { [weak self] candidates in
             self?.text.completeSwipe(slot, candidates: candidates)
         }
     }

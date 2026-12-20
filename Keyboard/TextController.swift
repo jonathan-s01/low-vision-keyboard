@@ -70,6 +70,8 @@ final class TextController {
     private var lastWasSpace = false
     private var lastSpaceTime: TimeInterval = 0
     private var wordIsSwiped = false
+    /// Swiped words deleted straight after they were typed, so the next swipe can avoid them.
+    private var rejected: [String] = []
     /// The word's first letter was capitalised with shift the person pressed.
     private var wordIsName = false
     private var restored: Set<String> = []
@@ -126,6 +128,7 @@ final class TextController {
             append(text)
             clearTransient()
             wordIsSwiped = false
+            rejected = []
             lastWasSpace = false
             afterEdit()
         }
@@ -207,6 +210,12 @@ final class TextController {
         guard let last = before.last, !last.isNewline else { return nil }
         let token = before.split(whereSeparator: \.isWhitespace).last.map(String.init)
         return token?.isEmpty == false ? token : nil
+    }
+
+    /// Words the next swipe is unlikely to mean. A swiped word that was kept ends the retry.
+    func rejectedForSwipe() -> [String] {
+        if swipe != nil { rejected = [] }
+        return rejected
     }
 
     func lastWordBeforeCursor() -> String {
@@ -333,6 +342,7 @@ final class TextController {
             restore(record)
             return
         }
+        if let record = swipe { rejected.append(record.word) }
         if settings.typing.deleteRemovesSwipedWord, let record = swipe {
             if repeating { onRepeatDeleted?() }
             ensureTail()
@@ -428,6 +438,7 @@ final class TextController {
         append(text)
         clearTransient()
         wordIsSwiped = false
+        rejected = []
         lastWasSpace = false
     }
 
@@ -649,6 +660,7 @@ final class TextController {
     private func forgetPosition() {
         planner.reset()
         clearTransient()
+        rejected = []
         wordIsSwiped = false
         wordIsName = false
         tail = nil

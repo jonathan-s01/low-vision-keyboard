@@ -14,6 +14,7 @@ SymSpell says the data comes from:
 The script keeps lowercase a-z words, removes some junk entries, adds common contractions with
 counts chosen by hand, keeps the 50,000 most frequent and stores the log of each count. Profanity
 is not removed. Because the source is web text, it has some odd entries, like "jan" and "dec".
+`scripts/fix_web_counts.py` then lowers the counts of words that web pages overuse.
 
 ## Word pairs (KeyboardCore/Sources/KeyboardCore/Resources/bigrams.bin)
 
