@@ -30,7 +30,10 @@ public struct Autocorrector: Sendable {
 
     /// The word to use instead of `typed`, or nil to leave it alone.
     /// - Parameter neighbors: the letters next to each letter on the keyboard, all lowercase.
-    public func correction(for typed: String, neighbors: [Character: Set<Character>]) -> String? {
+    /// - Parameter personal: the person's own pairs, checked first. A pair never overrides a word
+    ///   in the dictionary unless the person marked it to.
+    public func correction(for typed: String, neighbors: [Character: Set<Character>],
+                           personal: PersonalCorrections? = nil) -> String? {
         guard !typed.isEmpty else { return nil }
         let typedChars = Array(typed)
         for ch in typedChars {
@@ -40,6 +43,10 @@ public struct Autocorrector: Sendable {
         guard let pattern = Self.capitalPattern(of: typedChars) else { return nil }
 
         let key = typed.lowercased()
+        if let pair = personal?.pair(for: key), entries[key] == nil || pair.overridesDictionary {
+            let corrected = Self.applying(pattern, to: pair.intended)
+            return corrected == typed ? nil : corrected
+        }
         if let entry = entries[key] {
             let corrected = Self.applying(pattern, to: entry.word)
             let hasCapital = entry.word.contains { Self.isLetter($0) && $0.isUppercase }

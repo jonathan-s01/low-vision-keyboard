@@ -88,6 +88,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var automaticCapitals = true
     public var doubleSpacePeriod = true
     public var autocorrect = true
+    /// Use the person's own list of typo fixes. Only does anything when that list has pairs in it.
+    public var personalCorrections = true
     public var showsNumberRow = false
     public var showsPreviewStrip = true
     /// A large copy of the pressed key, drawn above the finger.

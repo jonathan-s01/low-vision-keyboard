@@ -87,6 +87,14 @@ struct TypingView: View {
                 SettingToggle(title: "Fix spelling mistakes",
                               detail: "Corrects a word when you finish it. Delete straight after a correction brings back what you typed.",
                               isOn: model.binding(\.typing.autocorrect))
+                NavigationLink(value: Destination.personalCorrections) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("My typo fixes")
+                        Text("Your own list of mistakes and what you meant, such as importing one from a file.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                }
                 SettingToggle(title: "Capital letter at the start of a sentence",
                               isOn: model.binding(\.typing.automaticCapitals))
                 SettingToggle(title: "Two spaces make a full stop",

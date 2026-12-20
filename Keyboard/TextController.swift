@@ -54,6 +54,7 @@ final class TextController {
     var onRepeatDeleted: (() -> Void)?
     /// Nil until the word list has loaded. Asking for it starts the load.
     var correctorProvider: () -> Autocorrector? = { nil }
+    var personalProvider: () -> PersonalCorrections? = { nil }
     var neighborsProvider: () -> [Character: Set<Character>] = { [:] }
     var lexicon = LexiconIndex()
 
@@ -485,9 +486,10 @@ final class TextController {
         guard recent.hasSuffix(String(typed.suffix(recent.count))) else { return nil }
         let corrector = correctorProvider()
         let neighbors = neighborsProvider()
+        let personal = settings.typing.personalCorrections ? personalProvider() : nil
         guard let corrected = AutocorrectRules.correction(
             for: typed, restored: restored, lexicon: lexicon, isName: wordIsName,
-            find: { corrector?.correction(for: $0, neighbors: neighbors) }) else { return nil }
+            find: { corrector?.correction(for: $0, neighbors: neighbors, personal: personal) }) else { return nil }
         tracker.noteEdit(at: now())
         // The text field itself is changed by `insert`, after the word has been said.
         _ = planner.deletedWord(typed)

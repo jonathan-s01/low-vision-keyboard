@@ -7,6 +7,7 @@ enum Destination: Hashable {
     case typing
     case customLayout
     case swipePractice
+    case personalCorrections
     case speech
     case favouriteEmoji
     case savedText
@@ -35,6 +36,7 @@ struct DestinationView: View {
         case .typing: TypingView()
         case .customLayout: CustomLayoutView()
         case .swipePractice: SwipePracticeView()
+        case .personalCorrections: PersonalCorrectionsView()
         case .speech: SpeechView()
         case .favouriteEmoji: FavouriteEmojiView()
         case .savedText: SavedTextView()
