@@ -71,7 +71,10 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         var buckets = [[UInt32]](repeating: [], count: 26 * 26)
         for entry in entries {
             var template: [UInt8] = []
-            for byte in entry.word.utf8 {
+            // Accented names such as "Zoë" are swiped on the plain letters.
+            let plain = entry.word.utf8.allSatisfy({ $0 < 128 })
+                ? entry.word : entry.word.folding(options: .diacriticInsensitive, locale: nil)
+            for byte in plain.utf8 {
                 guard byte != UInt8(ascii: "'") else { continue }
                 let lower = byte | 0x20
                 guard lower >= UInt8(ascii: "a"), lower <= UInt8(ascii: "z") else { template = []; break }
@@ -103,9 +106,15 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                   tuning: tuning)
     }
 
+    /// How common the person's own words count as: about the 3,000th word of the list.
+    public static let extraWordLogCount = 17.0
+
     /// Reads the word list that ships with the package.
     /// The bigrams load too, unless `tuning.bigramWeight` is 0.
-    public static func bundled(tuning: Tuning = Tuning()) throws -> TemplateSwipeDecoder {
+    /// - Parameter extraWords: the person's own words and names. A common word already in the list
+    ///   is left as it is, so a contact called "Will" doesn't capitalise "will". A rare one takes the
+    ///   person's capitals.
+    public static func bundled(tuning: Tuning = Tuning(), extraWords: [String] = []) throws -> TemplateSwipeDecoder {
         guard let url = Bundle.module.url(forResource: "words", withExtension: "txt") else {
             throw CocoaError(.fileNoSuchFile)
         }
@@ -124,6 +133,21 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                 }
                 start = i + 1
                 tab = -1
+            }
+        }
+        if !extraWords.isEmpty {
+            var known: [String: Int] = [:]
+            for (index, entry) in entries.enumerated() { known[entry.word.lowercased()] = index }
+            for word in extraWords {
+                if let index = known[word.lowercased()] {
+                    if entries[index].logCount < extraWordLogCount, word != word.lowercased() {
+                        entries[index] = (word, extraWordLogCount)
+                    }
+                } else {
+                    // After the bundled words, so the word-pair data still lines up.
+                    known[word.lowercased()] = entries.count
+                    entries.append((word, extraWordLogCount))
+                }
             }
         }
         return TemplateSwipeDecoder(words: entries, tuning: tuning, bigrams: { BigramModel.bundled(words: $0) })

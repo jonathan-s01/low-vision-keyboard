@@ -87,6 +87,14 @@ struct TypingView: View {
                 SettingToggle(title: "Fix spelling mistakes",
                               detail: "Corrects a word when you finish it. Delete straight after a correction brings back what you typed.",
                               isOn: model.binding(\.typing.autocorrect))
+                NavigationLink(value: Destination.myWords) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("My words and names")
+                        Text("Teach swipe typing and spelling your own words, and names from your contacts.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                }
                 NavigationLink(value: Destination.personalCorrections) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("My typo fixes")

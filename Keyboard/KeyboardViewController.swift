@@ -245,6 +245,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         keyGrid.labelCase = typing.labelCase
         touches.policy = TouchPolicy(typing)
         text.settings = settings
+        words.setExtraWords(CustomWordsStore.shared()?.load().all ?? [])
         personalCorrections = typing.autocorrect && typing.personalCorrections
             ? PersonalCorrectionsStore.shared()?.load() : nil
         speech.settings = settings.speech

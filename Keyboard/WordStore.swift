@@ -14,6 +14,16 @@ final class WordStore: @unchecked Sendable {
     private var decoderFailed = false
     private var buildingCorrector = false
     private var generation = 0
+    private var extraWords: [String] = []
+
+    /// The person's own words and names. A change drops the loaded lists so they are rebuilt.
+    func setExtraWords(_ words: [String]) {
+        lock.lock()
+        let changed = words != extraWords
+        extraWords = words
+        lock.unlock()
+        if changed { unload() }
+    }
 
     /// Starts loading the decoder away from the main thread.
     func warmUp() {
@@ -69,10 +79,14 @@ final class WordStore: @unchecked Sendable {
             lock.unlock()
             return nil
         }
+        let extra = extraWords
+        let started = generation
         lock.unlock()
-        let made = try? TemplateSwipeDecoder.bundled()
+        let made = try? TemplateSwipeDecoder.bundled(extraWords: extra)
         lock.lock()
         defer { lock.unlock() }
+        // Words changed while loading: use this once, and load again next time.
+        if started != generation { return made }
         if let made { decoder = made } else { decoderFailed = true }
         return decoder
     }

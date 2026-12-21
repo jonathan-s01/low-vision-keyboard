@@ -35,6 +35,7 @@ targets:
       properties:
         CFBundleDisplayName: Accessible Keyboard
         UILaunchScreen: {}
+        NSContactsUsageDescription: Reads the names in your contacts, only when you ask, so swipe typing and autocorrect know them. Only the names are kept, on this device.
         UISupportedInterfaceOrientations: &orientations
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
