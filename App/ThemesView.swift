@@ -2,11 +2,9 @@ import KeyboardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The list of themes. Each row opens that theme's page. Edit turns on reordering and deleting.
 struct ThemesView: View {
     @Environment(AppModel.self) private var model
-    @Environment(Navigator.self) private var navigator
-    @State private var renamingID: UUID?
-    @State private var renameText = ""
     @State private var deletingID: UUID?
     @State private var confirmingRestore = false
     @State private var importing = false
@@ -16,26 +14,18 @@ struct ThemesView: View {
         let themes = model.settings.themes
         List {
             Section {
-                ForEach(themes) { theme in
-                    ThemeRow(theme: theme,
-                             arrangement: model.settings.typing.arrangement,
-                             customLayouts: model.settings.typing.customLayouts,
-                             isActive: theme.id == model.settings.activeThemeID,
-                             isDark: model.settings.darkThemeID == theme.id,
-                             canDelete: themes.count > 1,
-                             onUse: { model.setActiveTheme(theme.id) },
-                             onEdit: { navigator.path.append(.themeEditor(theme.id)) },
-                             onDuplicate: { model.duplicateTheme(theme.id) },
-                             onRename: {
-                                 renameText = theme.name
-                                 renamingID = theme.id
-                             },
-                             onDelete: { deletingID = theme.id })
+                ForEach(Array(themes.enumerated()), id: \.element.id) { index, theme in
+                    row(theme, index: index, count: themes.count)
+                        .deleteDisabled(themes.count <= 1)
+                }
+                .onMove { model.moveTheme(from: $0, to: $1) }
+                .onDelete { offsets in
+                    if let index = offsets.first, themes.count > 1 { deletingID = themes[index].id }
                 }
             } footer: {
-                if themes.count == 1 {
-                    Text("You can't delete your last theme.")
-                }
+                Text(themes.count == 1
+                     ? "You can't delete your last theme."
+                     : "Tap Edit to drag themes into a new order or to delete one. With VoiceOver, use Move up and Move down in the actions menu. The keyboard's own Themes list uses the same order.")
             }
             darkModeSection(themes)
             Section {
@@ -50,6 +40,7 @@ struct ThemesView: View {
             }
         }
         .navigationTitle("Themes")
+        .toolbar { EditButton() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url): importMessage = model.importTheme(from: url)
@@ -62,20 +53,15 @@ struct ThemesView: View {
         } message: {
             Text(importMessage ?? "")
         }
-        .alert("Rename theme", isPresented: Binding(get: { renamingID != nil },
-                                                    set: { if !$0 { renamingID = nil } })) {
-            TextField("Name", text: $renameText)
-            Button("Save") {
-                if let id = renamingID { model.renameTheme(id, to: renameText) }
-                renamingID = nil
-            }
-            Button("Cancel", role: .cancel) { renamingID = nil }
-        }
         .confirmationDialog(deletingName, isPresented: Binding(get: { deletingID != nil },
                                                                set: { if !$0 { deletingID = nil } }),
                             titleVisibility: .visible) {
             Button("Delete theme", role: .destructive) {
-                if let id = deletingID { model.deleteTheme(id) }
+                if let id = deletingID {
+                    let name = model.theme(id)?.name ?? "Theme"
+                    model.deleteTheme(id)
+                    announce("\(name) deleted.")
+                }
                 deletingID = nil
             }
             Button("Cancel", role: .cancel) { deletingID = nil }
@@ -89,6 +75,36 @@ struct ThemesView: View {
         } message: {
             Text("Starter themes go back to how they came. Your own themes stay as they are.")
         }
+    }
+
+    private func row(_ theme: Theme, index: Int, count: Int) -> some View {
+        let isActive = theme.id == model.settings.activeThemeID
+        return NavigationLink(value: Destination.themePage(theme.id)) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(theme.name).font(.headline)
+                if isActive {
+                    Label("In use", systemImage: "checkmark.circle.fill").font(.subheadline)
+                }
+                if model.settings.darkThemeID == theme.id {
+                    Label("Used in dark mode", systemImage: "moon.fill").font(.subheadline)
+                }
+                ThemeThumbnail(theme: theme,
+                               arrangement: model.settings.typing.arrangement,
+                               customLayouts: model.settings.typing.customLayouts)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        }
+        .accessibilityActions {
+            if !isActive {
+                Button("Use this theme") {
+                    model.setActiveTheme(theme.id)
+                    announce("\(theme.name) is now in use.")
+                }
+            }
+        }
+        .moveActions(name: theme.name, index: index, count: count) { model.moveTheme(from: $0, to: $1) }
     }
 
     private func darkModeSection(_ themes: [Theme]) -> some View {
@@ -121,61 +137,5 @@ struct ThemesView: View {
             return "This theme is your dark mode theme. Deleting it turns off the separate dark mode theme. This can't be undone."
         }
         return "This can't be undone."
-    }
-}
-
-struct ThemeRow: View {
-    let theme: Theme
-    let arrangement: LetterArrangement
-    var customLayouts = CustomLayouts()
-    let isActive: Bool
-    let isDark: Bool
-    let canDelete: Bool
-    let onUse: () -> Void
-    let onEdit: () -> Void
-    let onDuplicate: () -> Void
-    let onRename: () -> Void
-    let onDelete: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(theme.name).font(.headline)
-                if isActive {
-                    Label("In use", systemImage: "checkmark.circle.fill").font(.subheadline)
-                }
-                if isDark {
-                    Label("Used in dark mode", systemImage: "moon.fill").font(.subheadline)
-                }
-                ThemeThumbnail(theme: theme, arrangement: arrangement, customLayouts: customLayouts)
-            }
-            .accessibilityElement(children: .combine)
-            ViewThatFits(in: .horizontal) {
-                HStack { buttons }
-                VStack(alignment: .leading) { buttons }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-        }
-        .padding(.vertical, 6)
-    }
-
-    @ViewBuilder private var buttons: some View {
-        if !isActive {
-            Button(action: onUse) { Label("Use this theme", systemImage: "checkmark") }
-        }
-        Button(action: onEdit) { Label("Edit", systemImage: "slider.horizontal.3") }
-        Menu {
-            Button(action: onDuplicate) { Label("Duplicate", systemImage: "plus.square.on.square") }
-            Button(action: onRename) { Label("Rename", systemImage: "pencil") }
-            ShareLink(item: FileShare(name: ThemeFile.fileName(for: theme)) { try ThemeFile.export(theme) },
-                      preview: SharePreview(theme.name)) {
-                Label("Share as a file", systemImage: "square.and.arrow.up")
-            }
-            Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
-                .disabled(!canDelete)
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
-        }
     }
 }

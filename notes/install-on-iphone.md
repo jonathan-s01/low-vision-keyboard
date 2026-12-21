@@ -42,3 +42,5 @@ These can't be proven without a real phone:
 4. Do the arrow keys move the cursor, including past an emoji?
 5. Is Apple's dictation button still in the bar below the keyboard?
 6. Does the keyboard ever vanish or switch to Apple's by itself? That could mean it ran out of memory.
+
+The app's Help section has Setup and Try it. Try it has a longer checklist, including the menus (Look, Typing, Sound and speech, Emoji, Help) and reordering with Edit.

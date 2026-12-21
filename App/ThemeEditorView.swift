@@ -7,8 +7,6 @@ struct ThemeEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var session = EditorSession()
-    /// Reordering the changes list. It has its own button, so Done only ever means leaving.
-    @State private var editMode = EditMode.inactive
 
     var body: some View {
         if let theme = model.theme(themeID) {
@@ -38,9 +36,20 @@ struct ThemeEditorView: View {
                     BubbleSizeSection(theme: theme)
                     ReadabilitySection(theme: theme, context: context)
                     KeyboardBackgroundSection(theme: theme)
-                    ChangesSection(theme: theme)
+                    Section {
+                        NavigationLink(value: Destination.themeChanges(theme.id)) {
+                            HStack {
+                                Text("Changes")
+                                Spacer()
+                                Text("\(theme.rules.count)").foregroundStyle(.secondary)
+                            }
+                            .frame(minHeight: 44)
+                            .accessibilityElement(children: .combine)
+                        }
+                    } footer: {
+                        Text("Every change you made to keys, in order. Open it to reorder or delete changes.")
+                    }
                 }
-                .environment(\.editMode, $editMode)
             }
         }
         .navigationTitle(theme.name)

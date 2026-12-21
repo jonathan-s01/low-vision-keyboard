@@ -29,7 +29,7 @@ struct GroupStyleSection: View {
             } header: {
                 Text("Bubble for \(selector.title)")
             } footer: {
-                Text("The bubble is the large copy of a key that appears above it while you press it. Turn it on in Typing. The size for the whole theme is set in the Bubble section below.")
+                Text("The bubble is the large copy of a key that appears above it while you press it. Turn it on in Look, Size and layout. The size for the whole theme is set in the Bubble section below.")
             }
         }
     }

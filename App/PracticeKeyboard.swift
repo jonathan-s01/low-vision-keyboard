@@ -17,6 +17,36 @@ enum PracticeProblem {
     case tooShort
 }
 
+/// Claims every touch the moment it lands, so no gesture around the keyboard (swiping back to the last
+/// screen, scrolling) can take a swipe over. The view still gets the touches as usual.
+private final class TouchClaimer: UIGestureRecognizer {
+    init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { true }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if state == .possible { state = .began }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if state == .began || state == .changed { state = .changed }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(event, as: .ended) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(event, as: .cancelled) }
+
+    private func finish(_ event: UIEvent, as end: State) {
+        let down = event.touches(for: self)?.contains { $0.phase != .ended && $0.phase != .cancelled } ?? false
+        if !down, state == .began || state == .changed { state = end }
+    }
+}
+
 /// The real keyboard's letters page, drawn by the same grid, with a touch layer that records one swipe
 /// at a time. It never types anything.
 final class PracticeKeyboardView: UIView {
@@ -37,11 +67,14 @@ final class PracticeKeyboardView: UIView {
     private var began: TimeInterval = 0
     private var spoiled = false
     private var lifted = false
+    /// The swipe-back gestures switched off while the keyboard is showing.
+    private var pausedGestures: [UIGestureRecognizer] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         addSubview(grid)
         isMultipleTouchEnabled = true
+        addGestureRecognizer(TouchClaimer())
         for layer in [edgeLayer, trailLayer] {
             layer.fillColor = nil
             layer.lineCap = .round
@@ -65,6 +98,24 @@ final class PracticeKeyboardView: UIView {
         grid.layoutIfNeeded()
         edgeLayer.frame = bounds
         trailLayer.frame = bounds
+    }
+
+    // MARK: Swiping back
+
+    /// A swipe to the right looks like going back, which since iOS 26 can start anywhere on the screen.
+    /// The Back button and VoiceOver's scrub still leave the screen.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        pausedGestures.forEach { $0.isEnabled = true }
+        pausedGestures = []
+        guard window != nil else { return }
+        var responder: UIResponder? = self
+        while let current = responder, !(current is UINavigationController) { responder = current.next }
+        guard let navigation = responder as? UINavigationController else { return }
+        var gestures = [navigation.interactivePopGestureRecognizer]
+        if #available(iOS 26.0, *) { gestures.append(navigation.interactiveContentPopGestureRecognizer) }
+        pausedGestures = gestures.compactMap { $0 }.filter(\.isEnabled)
+        pausedGestures.forEach { $0.isEnabled = false }
     }
 
     // MARK: Touches

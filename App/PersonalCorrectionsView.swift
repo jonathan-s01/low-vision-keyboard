@@ -35,7 +35,7 @@ struct PersonalCorrectionsView: View {
         Form {
             Section {
                 SettingToggle(title: "Use my own fixes",
-                              detail: "Fixes the mistakes you make often, even when they are several letters wrong. Needs Fix spelling mistakes to be on, in Typing. It does nothing while the list is empty.",
+                              detail: "Fixes the mistakes you make often, even when they are several letters wrong. Needs Fix spelling mistakes to be on, in Spelling and capitals. It does nothing while the list is empty.",
                               isOn: model.binding(\.typing.personalCorrections))
                 NoticeRow(systemImage: "lock", title: "Only on this phone",
                           text: "The list is kept in the keyboard's private storage. It is never sent anywhere. Your typing is never saved: only the pairs you add or import are.")

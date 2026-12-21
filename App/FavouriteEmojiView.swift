@@ -9,7 +9,7 @@ struct FavouriteEmojiView: View {
         let emoji = model.settings.favoriteEmoji.emoji
         List {
             Section {
-                Text("These 15 emoji come first on the emoji keyboard. They stay in this order. The keyboard never moves them. Recent emoji have their own section after this one and never change this list.")
+                Text("These \(FavoriteEmoji.capacity) emoji come first on the emoji keyboard. They stay in this order. The keyboard never moves them. Recent emoji have their own section after this one and never change this list.")
             }
             Section {
                 // Emoji can repeat nowhere, so the emoji itself identifies a row.
@@ -21,6 +21,9 @@ struct FavouriteEmojiView: View {
                     .frame(minHeight: 44, alignment: .leading)
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
+                    .moveActions(name: item, index: slot, count: emoji.count) {
+                        model.moveFavouriteEmoji(from: $0, to: $1)
+                    }
                 }
                 .onMove { model.moveFavouriteEmoji(from: $0, to: $1) }
                 .onDelete { offsets in
@@ -33,14 +36,14 @@ struct FavouriteEmojiView: View {
                         .deleteDisabled(true)
                 }
             } header: {
-                Text("Your 15 slots")
+                Text("Your \(FavoriteEmoji.capacity) slots")
             } footer: {
-                Text("Tap Reorder to drag them into a new order. Swipe an emoji to remove it.")
+                Text("Tap Edit to drag them into a new order or to remove one. With VoiceOver, use Move up and Move down in the actions menu.")
             }
             addSection(emoji)
         }
         .navigationTitle("Favourite emoji")
-        .toolbar { if emoji.count > 1 { ReorderToggle() } }
+        .toolbar { if !emoji.isEmpty { EditButton() } }
     }
 
     private func addSection(_ emoji: [String]) -> some View {
@@ -50,7 +53,7 @@ struct FavouriteEmojiView: View {
         let canAdd = !full && !newEmoji.isEmpty && problem == nil
         return Section {
             if full {
-                Text("All 10 slots are full. Remove one to add another.")
+                Text("All \(FavoriteEmoji.capacity) slots are full. Remove one to add another.")
             } else {
                 Text("Tap the box, then switch to the emoji keyboard with the globe key on Apple's keyboard. Choose one emoji.")
                 EmojiTextField(text: $newEmoji, label: "New favourite emoji")
