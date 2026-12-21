@@ -15,31 +15,75 @@ enum BackupFile {
         case tooLarge
         case unreadable
         case notABackup
+        case newerVersion
 
         var message: String {
             switch self {
             case .tooLarge: "That file is too big. Backup files are under 5 MB. Nothing was changed."
             case .unreadable: "That file could not be opened. Nothing was changed."
             case .notABackup: "That file isn't a backup from this app, or it is damaged. Nothing was changed."
+            case .newerVersion: "That backup was made by a newer version of this app, so this version can't restore it. Update the app, then try again. Nothing was changed."
             }
         }
     }
 
+    static let currentVersion = 1
+    static let maxExtraKeys = 100
+
     struct RestoreResult {
         var settings: KeyboardSettings
         var notes: [String]
+        /// Nil when the file has no list of words: the person's words are then left as they are.
+        var myWords: CustomWords?
+        /// Nil when the file has no typo fixes: the person's fixes are then left as they are.
+        var typoFixes: PersonalCorrections?
+
+        init(settings: KeyboardSettings, notes: [String], myWords: CustomWords? = nil, typoFixes: PersonalCorrections? = nil) {
+            self.settings = settings
+            self.notes = notes
+            self.myWords = myWords
+            self.typoFixes = typoFixes
+        }
     }
 
     private struct Envelope: Encodable {
         var format: String
         var version: Int
         var settings: KeyboardSettings
+        var myWords: CustomWords?
+        var typoFixes: PersonalCorrections?
     }
 
-    static func export(_ settings: KeyboardSettings) throws -> Data {
+    /// `myWords` and `typoFixes` are left out of the file when nil.
+    static func export(_ settings: KeyboardSettings, myWords: CustomWords? = nil,
+                       typoFixes: PersonalCorrections? = nil) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(Envelope(format: formatName, version: 1, settings: settings))
+        return try encoder.encode(Envelope(format: formatName, version: currentVersion, settings: settings,
+                                           myWords: myWords, typoFixes: typoFixes))
+    }
+
+    /// What the confirmation says is in the file and what will be replaced.
+    static func confirmationText(for result: RestoreResult) -> String {
+        var parts = ["\(result.settings.themes.count) themes", "\(result.settings.savedText.count) saved texts"]
+        var replaced = "your settings and saved text"
+        if let words = result.myWords {
+            parts.append("\(words.added.count) of your words and \(words.names.count) contact names")
+            replaced += ", My words and contact names"
+        }
+        if let fixes = result.typoFixes {
+            parts.append("\(fixes.count) typo \(fixes.count == 1 ? "fix" : "fixes")")
+            replaced += ", and My typo fixes"
+        }
+        var text = "The backup has " + parts.joined(separator: ", ") + ". Restoring replaces \(replaced)."
+        if result.myWords == nil || result.typoFixes == nil {
+            let missing = [result.myWords == nil ? "My words and contact names" : nil,
+                           result.typoFixes == nil ? "My typo fixes" : nil].compactMap { $0 }
+            text += " The file has no " + missing.joined(separator: " or ") + ", so yours stay as they are."
+        }
+        text += " Swipe practice is not in a backup and is not changed."
+        if !result.notes.isEmpty { text += " " + result.notes.joined(separator: " ") }
+        return text
     }
 
     static func fileName(on date: Date = Date()) -> String {
@@ -52,13 +96,52 @@ enum BackupFile {
     static func restore(from data: Data) throws -> RestoreResult {
         guard data.count <= maxBytes else { throw Failure.tooLarge }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              object["format"] as? String == formatName, object["version"] as? Int == 1,
-              let inner = object["settings"] as? [String: Any],
+              object["format"] as? String == formatName,
+              let version = object["version"] as? Int, version >= 1 else {
+            throw Failure.notABackup
+        }
+        guard version <= currentVersion else { throw Failure.newerVersion }
+        guard let inner = object["settings"] as? [String: Any],
               let innerData = try? JSONSerialization.data(withJSONObject: inner),
               let settings = try? KeyboardSettings.decoded(from: innerData) else {
             throw Failure.notABackup
         }
-        return sanitized(settings)
+        var result = sanitized(settings)
+        restoreLists(from: object, into: &result)
+        return result
+    }
+
+    /// Reads My words and My typo fixes from the file, cleaned like a file import. Anything missing or
+    /// the wrong shape leaves that list as nil, which means the person's own list is not touched.
+    private static func restoreLists(from object: [String: Any], into result: inout RestoreResult) {
+        func strings(_ value: Any?) -> [String] { (value as? [Any])?.compactMap { $0 as? String } ?? [] }
+        func count(_ value: Any?) -> Int { (value as? [Any])?.count ?? 0 }
+
+        if let raw = object["myWords"] as? [String: Any] {
+            let words = CustomWords(added: strings(raw["added"]), names: strings(raw["names"]),
+                                    excluded: strings(raw["excluded"]))
+            let given = count(raw["added"]) + count(raw["names"])
+            if words.added.count + words.names.count < given {
+                result.notes.append("Some words or names in the file were not valid, were repeated, or were over the limit, and were left out.")
+            }
+            result.myWords = words
+        }
+        if let raw = object["typoFixes"] as? [String: Any] {
+            var list = (raw["pairs"] as? [Any]) ?? []
+            if list.count > PersonalCorrections.maxPairs {
+                list = Array(list.prefix(PersonalCorrections.maxPairs))
+                result.notes.append("Only the first \(PersonalCorrections.maxPairs) typo fixes were kept.")
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: ["version": 1, "pairs": list]),
+               let parsed = try? PersonalCorrections.parse(data) {
+                result.typoFixes = parsed.corrections
+                if parsed.skipped > 0 {
+                    result.notes.append("\(parsed.skipped) typo fixes in the file were not valid and were left out.")
+                }
+            } else {
+                result.notes.append("The typo fixes in the file could not be read, so yours were not changed.")
+            }
+        }
     }
 
     static func sanitized(_ settings: KeyboardSettings) -> RestoreResult {
@@ -107,6 +190,9 @@ enum BackupFile {
                                     y: ThemeFile.clamp(t.swipeOffset.y, -SwipeOffset.limit...SwipeOffset.limit, fallback: 0))
         t.heightFraction = ThemeFile.clamp(t.heightFraction, 0.25...0.5, fallback: 0.4)
         t.emojiSize = ThemeFile.clamp(t.emojiSize, 24...80, fallback: 44)
+        t.emojiSearchSize = ThemeFile.clamp(t.emojiSearchSize, 20...64, fallback: 32)
+        t.emojiKeyboardHeightFraction = ThemeFile.clamp(t.emojiKeyboardHeightFraction, 0.25...0.6, fallback: 0.4)
+        t.customLayouts = sanitized(t.customLayouts)
         if t.emojiCategoryBarHeight != 0 {
             t.emojiCategoryBarHeight = ThemeFile.clamp(t.emojiCategoryBarHeight, TypingSettings.emojiCategoryBarHeightRange, fallback: 0)
         }
@@ -116,6 +202,17 @@ enum BackupFile {
         t.speakLastWordDelay = ThemeFile.clamp(t.speakLastWordDelay, 0.1...1, fallback: 0.25)
         t.savedTextHoldDelay = ThemeFile.clamp(t.savedTextHoldDelay, 0.2...1.5, fallback: 0.4)
         return t
+    }
+
+    /// Pages with no more rows and keys than the editor allows, and repaired so the keyboard still works.
+    static func sanitized(_ layouts: CustomLayouts) -> CustomLayouts {
+        var cleaned = layouts
+        for page in LayoutRules.pages {
+            cleaned[page] = LayoutRules.repair(Array(layouts[page].prefix(LayoutRules.maxRows)).map {
+                Array($0.prefix(LayoutRules.maxKeysPerRow))
+            }, page: page)
+        }
+        return cleaned
     }
 
     /// Only categories and key ids can be chosen in the app, so nothing else is kept. Ids that aren't
@@ -128,7 +225,8 @@ enum BackupFile {
             case .category:
                 if !result.contains(selector) { result.append(selector) }
             case .keys(let ids):
-                let kept = ids.filter { valid.contains($0) }
+                let valid = ids.filter { valid.contains($0) }
+                let kept = valid.count <= maxExtraKeys ? valid : Set(valid.sorted().prefix(maxExtraKeys))
                 if !kept.isEmpty, !result.contains(.keys(kept)) { result.append(.keys(kept)) }
             default:
                 break

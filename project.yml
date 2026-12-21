@@ -44,6 +44,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
         NSContactsUsageDescription: Reads the names in your contacts, only when you ask, so swipe typing and autocorrect know them. Only the names are kept, on this device.
         UISupportedInterfaceOrientations: &orientations
           - UIInterfaceOrientationPortrait

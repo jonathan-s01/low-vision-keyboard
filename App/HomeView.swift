@@ -36,12 +36,15 @@ struct HomeView: View {
                 Section("Help") {
                     row(.setup, "gearshape", "Setup", "Turn the keyboard on")
                     row(.tryIt, "pencil.line", "Try it", "Type in a few kinds of field")
-                    row(.backup, "externaldrive", "Backup and restore", "Save or restore all your settings")
+                    row(.backup, "externaldrive", "Backup and restore", "Settings, saved text, my words and typo fixes")
                     row(.about, "info.circle", "About", "Privacy and credits")
                 }
             }
             .navigationTitle("Accessible Keyboard")
             .navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
+        }
+        .onChange(of: model.saveFailed) { _, failed in
+            if failed { announce(SaveFailureBanner.message) }
         }
     }
 
@@ -91,5 +94,28 @@ struct NoticesSection: View {
                 }
             }
         }
+    }
+}
+
+/// The same words wherever the person is, so nobody has to go back to Home to find out.
+enum SaveFailureBanner {
+    static let message = "Settings were not saved. The app could not write your settings. Your latest changes may be lost when you close the app."
+}
+
+/// A short notice at the bottom of a page. It pushes the page up instead of covering controls, and its
+/// text wraps at large sizes.
+struct SaveFailureBannerView: View {
+    var body: some View {
+        Label {
+            Text(SaveFailureBanner.message).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "xmark.octagon").accessibilityHidden(true)
+        }
+        .font(.callout)
+        .foregroundStyle(.primary)
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial)
+        .accessibilityElement(children: .combine)
     }
 }

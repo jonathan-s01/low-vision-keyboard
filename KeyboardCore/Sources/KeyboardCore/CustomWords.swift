@@ -14,9 +14,40 @@ public struct CustomWords: Codable, Hashable, Sendable {
     /// Contact names the person left out, so the next import leaves them unticked. Lowercase.
     public private(set) var excluded: [String] = []
 
+    /// Which list a word is in.
+    public enum Source: Sendable { case added, name }
+
     public init() {}
 
+    private enum CodingKeys: String, CodingKey { case added, names, excluded }
+
+    /// A file missing any list still reads: the missing list is empty.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        added = try container.decodeIfPresent([String].self, forKey: .added) ?? []
+        names = try container.decodeIfPresent([String].self, forKey: .names) ?? []
+        excluded = try container.decodeIfPresent([String].self, forKey: .excluded) ?? []
+    }
+
+    /// Lists from outside, such as a backup. Every word is cleaned, repeats are dropped and each list
+    /// is cut at the size limit, the same as when words are added one at a time.
+    public init(added: [String], names: [String], excluded: [String]) {
+        var seen = Set<String>()
+        self.added = Array(added.compactMap(Self.cleaned).filter { seen.insert($0.lowercased()).inserted }
+            .prefix(Self.maxWords))
+        seen = []
+        self.names = Array(names.compactMap(Self.cleaned).filter { seen.insert($0.lowercased()).inserted }
+            .prefix(Self.maxWords)).sorted()
+        seen = []
+        self.excluded = Array(excluded.compactMap(Self.cleaned).map { $0.lowercased() }
+            .filter { seen.insert($0).inserted }.prefix(Self.maxWords)).sorted()
+    }
+
+    /// True when there are no words. A list of left out names still counts as something to keep, see `hasContent`.
     public var isEmpty: Bool { added.isEmpty && names.isEmpty }
+
+    /// Words or left out names. A file with nothing else in it is kept, so the next import remembers the choices.
+    public var hasContent: Bool { !isEmpty || !excluded.isEmpty }
 
     /// Every word once, ignoring capitals. A word added by hand wins over the same contact name.
     public var all: [String] {
@@ -45,23 +76,39 @@ public struct CustomWords: Codable, Hashable, Sendable {
             guard added.count < Self.maxWords else { return false }
             added.append(clean)
         }
+        excluded.removeAll { $0 == clean.lowercased() }
         return true
     }
 
-    public mutating func remove(_ word: String) {
-        added.removeAll { $0.lowercased() == word.lowercased() }
-        names.removeAll { $0.lowercased() == word.lowercased() }
+    /// Removes a word from one list, or from both when `source` is nil. A removed contact name is
+    /// remembered in `excluded`, so updating from contacts doesn't bring it back.
+    public mutating func remove(_ word: String, from source: Source? = nil) {
+        let key = word.lowercased()
+        if source != .name { added.removeAll { $0.lowercased() == key } }
+        if source != .added, names.contains(where: { $0.lowercased() == key }) {
+            names.removeAll { $0.lowercased() == key }
+            if !excluded.contains(key), excluded.count < Self.maxWords { excluded = (excluded + [key]).sorted() }
+        }
     }
 
-    /// Changes a word, keeping which list it is in. False, with nothing changed, when invalid.
+    /// Changes a word, keeping which list it is in. `source` says which list the word was picked from;
+    /// nil means the one that has it. False, with nothing changed, when invalid.
     @discardableResult
-    public mutating func replace(_ old: String, with new: String) -> Bool {
+    public mutating func replace(_ old: String, with new: String, in source: Source? = nil) -> Bool {
         guard let clean = Self.cleaned(new) else { return false }
-        let oldKey = old.lowercased()
-        let wasName = !added.contains { $0.lowercased() == oldKey }
-        remove(old)
-        remove(clean)
-        if wasName { names = (names + [clean]).sorted() } else { added.append(clean) }
+        let oldKey = old.lowercased(), newKey = clean.lowercased()
+        let toNames: Bool
+        switch source {
+        case .added: toNames = false
+        case .name: toNames = true
+        case nil: toNames = !added.contains { $0.lowercased() == oldKey }
+        }
+        remove(old, from: source)
+        // Only a changed spelling is left out. New capitals on the same name are not.
+        if oldKey == newKey { excluded.removeAll { $0 == oldKey } }
+        remove(clean, from: source ?? (toNames ? .name : .added))
+        excluded.removeAll { $0 == newKey }
+        if toNames { names = (names + [clean]).sorted() } else { added.append(clean) }
         return true
     }
 
@@ -86,14 +133,21 @@ public struct CustomWords: Codable, Hashable, Sendable {
     }
 
     /// Adds the words in a saved file, or in a plain text file with one word on each line.
-    /// Returns how many were added and how many were not valid.
-    public mutating func importWords(_ data: Data) -> (added: Int, skipped: Int) {
+    /// Returns how many were added and how many were not valid. `recognised` is false when the file is
+    /// neither a saved list nor plain text, so nothing was read from it.
+    public mutating func importWords(_ data: Data) -> (added: Int, skipped: Int, recognised: Bool) {
         var found: [String] = []
-        if let file = try? JSONDecoder().decode(CustomWords.self, from: data) {
+        let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let first = text?.first, first == "{" || first == "[" {
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  object["added"] is [Any] || object["names"] is [Any],
+                  let file = try? JSONDecoder().decode(CustomWords.self, from: data) else { return (0, 0, false) }
             found = file.added + file.names
-        } else if let text = String(data: data, encoding: .utf8), !text.hasPrefix("{") {
+        } else if let text {
             found = text.split(whereSeparator: \.isNewline).map(String.init)
                 .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        } else {
+            return (0, 0, false)
         }
         var known = Set(all.map { $0.lowercased() })
         var new = 0, skipped = 0
@@ -104,14 +158,19 @@ public struct CustomWords: Codable, Hashable, Sendable {
                 new += 1
             }
         }
-        return (new, skipped)
+        return (new, skipped, true)
     }
 
-    public mutating func removeNames() { names = [] }
+    /// Removes every contact name, and forgets which ones were left out.
+    public mutating func removeNames() {
+        names = []
+        excluded = []
+    }
 
     public mutating func removeAll() {
         added = []
         names = []
+        excluded = []
     }
 
     /// Splits full names into words and keeps them as the contact names, replacing the earlier ones.
@@ -144,18 +203,25 @@ public struct CustomWordsStore: Sendable {
     }
 
     /// Empty when nothing is saved or the file can't be read.
-    public func load() -> CustomWords {
-        guard let data = try? Data(contentsOf: fileURL), data.count <= CustomWords.maxBytes * 2,
-              let words = try? JSONDecoder().decode(CustomWords.self, from: data) else { return CustomWords() }
-        return words
+    public func load() -> CustomWords { read().value ?? CustomWords() }
+
+    /// Says whether the file is missing, fine, damaged, or only unreadable for now.
+    public func read() -> ListFile<CustomWords> {
+        ListFileReading.read(fileURL, maxBytes: CustomWords.maxBytes * 2) {
+            try? JSONDecoder().decode(CustomWords.self, from: $0)
+        }
+    }
+
+    /// Keeps a copy of a damaged file. Returns the copy's name, or nil when it could not be copied.
+    public func keepCopyOfDamagedFile() -> String? {
+        ListFileReading.keepCopy(of: fileURL, called: "my-words")
     }
 
     public func save(_ words: CustomWords) throws {
-        if words.isEmpty {
+        if !words.hasContent {
             if FileManager.default.fileExists(atPath: fileURL.path) { try FileManager.default.removeItem(at: fileURL) }
             return
         }
-        try JSONEncoder().encode(words).write(to: fileURL,
-                                              options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try ListFileReading.write(JSONEncoder().encode(words), to: fileURL)
     }
 }

@@ -83,13 +83,12 @@ final class SwipePracticeSession {
         failed = false
         defer { analysing = false }
         let current = swipes
-        if let store {
-            if current.isEmpty { store.delete() } else { try? store.save(current) }
-        }
         let found = await Task.detached(priority: .userInitiated) { () -> SwipePracticeResult? in
             guard let decoder = try? TemplateSwipeDecoder.bundled() else { return nil }
             return SwipePractice.analyse(current, decoder: decoder)
         }.value
+        // A run with too few swipes never replaces the saved one.
+        if let store, found?.enoughSwipes == true { try? store.save(current) }
         failed = found == nil
         result = found
         return found
@@ -106,6 +105,8 @@ struct SwipePracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var session = SwipePracticeSession()
     @State private var confirmsDelete = false
+    /// True when this run switched off a correction that was on before it.
+    @State private var turnedOffEarlierCorrection = false
     @ScaledMetric(relativeTo: .largeTitle) private var wordSize = 56.0
 
     var body: some View {
@@ -162,7 +163,8 @@ struct SwipePracticeView: View {
                             Text("That was the last word. Choose Stop and see result.").font(.headline)
                         }
                         if let message = session.message {
-                            Text(message).font(.headline).foregroundStyle(.orange)
+                            Label(message, systemImage: "exclamationmark.triangle")
+                                .font(.headline).foregroundStyle(.primary)
                         }
                         controls
                     }
@@ -232,7 +234,10 @@ struct SwipePracticeView: View {
         Task {
             // A fresh run sets the correction to what it recommends. Looking at an old result doesn't.
             let fresh = session.startedFresh
+            let earlier = model.settings.typing.swipeOffset
+            turnedOffEarlierCorrection = false
             if let result = await session.finish(), fresh, result.enoughSwipes {
+                turnedOffEarlierCorrection = SwipePracticeWords.turnsOffEarlierCorrection(earlier: earlier, recommended: result.recommended)
                 model.edit { $0.typing.swipeOffset = result.recommended }
             }
         }
@@ -270,7 +275,9 @@ struct SwipePracticeView: View {
                         Text("The keyboard moves each swipe back by this much before it reads it. Tapping and the trail behind your finger are not changed.")
                             .font(.footnote).foregroundStyle(.secondary)
                     } else {
-                        Text("No correction would help. Correcting these swipes did not fix enough words, so nothing is changed.")
+                        Text(turnedOffEarlierCorrection
+                             ? "No correction would help. Correcting these swipes did not fix enough words. Your earlier correction has been turned off."
+                             : "No correction would help. Correcting these swipes did not fix enough words, so nothing is changed.")
                     }
                 } header: {
                     Text("Correction")

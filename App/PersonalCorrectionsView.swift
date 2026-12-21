@@ -13,6 +13,8 @@ struct PersonalCorrectionsView: View {
     @State private var confirmingClear = false
     @State private var message: String?
     @State private var search = ""
+    @State private var canSave = true
+    @State private var listNotice: String?
 
     struct EditTarget: Identifiable {
         let id = UUID()
@@ -33,12 +35,17 @@ struct PersonalCorrectionsView: View {
 
     var body: some View {
         Form {
+            if let listNotice {
+                Section {
+                    NoticeRow(systemImage: "exclamationmark.triangle", title: "About this list", text: listNotice)
+                }
+            }
             Section {
                 SettingToggle(title: "Use my own fixes",
                               detail: "Fixes the mistakes you make often, even when they are several letters wrong. Needs Fix spelling mistakes to be on, in Spelling and capitals. It does nothing while the list is empty.",
                               isOn: model.binding(\.typing.personalCorrections))
-                NoticeRow(systemImage: "lock", title: "Only on this phone",
-                          text: "The list is kept in the keyboard's private storage. It is never sent anywhere. Your typing is never saved: only the pairs you add or import are.")
+                NoticeRow(systemImage: "lock", title: "Kept on this phone",
+                          text: "The list is kept in the keyboard's private storage on this phone. The app never sends it anywhere. Like your settings, it is part of an iCloud or computer backup of the phone, so it comes with you to a new phone. Your typing is never saved: only the pairs you add or import are.")
             }
 
             Section {
@@ -97,7 +104,10 @@ struct PersonalCorrectionsView: View {
         .searchable(text: $search, prompt: "Search the list")
         .onAppear {
             guard !loaded else { return }
-            list = store?.load() ?? PersonalCorrections()
+            let opened = ListOpening.fixes(store)
+            list = opened.value
+            canSave = opened.canSave
+            listNotice = opened.notice
             loaded = true
         }
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.json]) { result in
@@ -135,6 +145,11 @@ struct PersonalCorrectionsView: View {
     }
 
     private func save() {
+        guard store != nil else { message = ListOpening.noStorage("My typo fixes"); return }
+        guard canSave else {
+            message = "Changes to this list are switched off, see the note at the top of the page. Nothing was saved."
+            return
+        }
         do { try store?.save(list) } catch { message = "The list could not be saved on this phone." }
     }
 

@@ -30,19 +30,7 @@ struct WhatItSaysView: View {
                     SettingToggle(title: group.title, detail: group.detail, needsFullAccess: true,
                                   isOn: alwaysBinding(group))
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Other keys")
-                    TextField("For example @ # q", text: model.binding(\.speech.alwaysSpeakExtraKeys))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .frame(minHeight: 44)
-                        .accessibilityLabel("Other keys to always say")
-                    Text("Type any letters, numbers or symbols. Anything that isn't a key is ignored.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Label("Needs Full Access", systemImage: "key")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
+                OtherKeysField()
             } header: {
                 Text("Always say these keys")
             } footer: {
@@ -55,5 +43,56 @@ struct WhatItSaysView: View {
     private func alwaysBinding(_ group: AlwaysSpeakGroup) -> Binding<Bool> {
         Binding(get: { model.settings.speech.isAlwaysSpeaking(group) },
                 set: { on in model.edit { $0.speech.setAlwaysSpeaking(group, on) } })
+    }
+}
+
+/// Types into its own text, so the field doesn't rewrite itself while the person types. The text is
+/// applied when they press return, leave the field or leave the page.
+private struct OtherKeysField: View {
+    @Environment(AppModel.self) private var model
+    @State private var text = ""
+    @State private var loaded = false
+    @FocusState private var focused: Bool
+
+    /// The keys that will be said, in keyboard order, as the keyboard will read them.
+    private var chosen: [String] {
+        let ids = AlwaysSpeak.keyIDs(in: text)
+        return AlwaysSpeak.knownKeyIDs.filter(ids.contains)
+    }
+
+    private var summary: String {
+        chosen.isEmpty ? "No other keys will be said." : "These keys will be said: " + chosen.joined(separator: ", ") + "."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Other keys")
+            TextField("For example @ # q", text: $text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($focused)
+                .onSubmit(apply)
+                .frame(minHeight: 44)
+                .accessibilityLabel("Other keys to always say")
+            Text(summary)
+            Text("Type any letters, numbers or symbols. Anything that isn't a key is ignored.")
+                .font(.footnote).foregroundStyle(.secondary)
+            Label("Needs Full Access", systemImage: "key")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+        .onAppear {
+            guard !loaded else { return }
+            text = model.settings.speech.alwaysSpeakExtraKeys
+            loaded = true
+        }
+        .onChange(of: focused) { _, isFocused in if !isFocused { apply() } }
+        .onDisappear(perform: apply)
+    }
+
+    private func apply() {
+        guard loaded, chosen.joined() != model.settings.speech.alwaysSpeakExtraKeys else { return }
+        model.edit { $0.speech.alwaysSpeakExtraKeys = text }
     }
 }

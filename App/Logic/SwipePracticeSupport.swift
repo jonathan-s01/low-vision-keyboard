@@ -65,6 +65,11 @@ enum SwipePracticeWords {
         return "You land " + parts.joined(separator: " and ") + "."
     }
 
+    /// True when a correction was on and the new result recommends none, so a fresh run turns it off.
+    static func turnsOffEarlierCorrection(earlier: SwipeOffset, recommended: SwipeOffset) -> Bool {
+        !earlier.isZero && recommended.isZero
+    }
+
     static func missLine(_ miss: SwipePracticeResult.Miss) -> String {
         guard let found = miss.cameOutAs else { return "\(miss.word) came out as nothing" }
         return "\(miss.word) came out as \(found)"

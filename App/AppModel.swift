@@ -27,6 +27,10 @@ final class AppModel {
     @ObservationIgnored private var lastEditKey: String?
     @ObservationIgnored private var lastEditTime = Date.distantPast
     @ObservationIgnored private var gestureIsOpen = false
+    /// True from an edit in the app until it is saved. Saving with nothing edited would write over what
+    /// the keyboard saved, such as a theme it chose.
+    @ObservationIgnored private var hasUnsavedEdits = false
+    @ObservationIgnored private var themeChoiceUnsaved = false
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
@@ -44,24 +48,42 @@ final class AppModel {
             notice = Self.keepCopy(of: store.fileURL)
         }
         var start = loaded ?? KeyboardSettings()
+        let beforeTidy = start
         ThemeOperations.tidy(&start)
         settings = start
         recoveryNotice = notice
         // Write the starting settings so the keyboard has something to read.
-        if loaded == nil { saveNow() }
+        if loaded == nil || start != beforeTidy {
+            hasUnsavedEdits = true
+            saveNow()
+        }
     }
 
     // MARK: Saving
 
+    /// Writes the settings when the app has edits that are not saved. A failed save keeps them unsaved.
     func saveNow() {
         saveTask?.cancel()
         saveTask = nil
+        guard hasUnsavedEdits else { return }
+        let toSave = SettingsMerge.settingsToSave(settings, onDisk: try? store.load(),
+                                                  themeChoiceEdited: themeChoiceUnsaved)
         do {
-            try store.save(settings)
+            try store.save(toSave)
+            if toSave != settings { settings = toSave }
+            hasUnsavedEdits = false
+            themeChoiceUnsaved = false
             saveFailed = false
         } catch {
             saveFailed = true
         }
+    }
+
+    /// Notes that settings changed in the app and are waiting to be saved.
+    private func noteEdit(active: UUID, dark: UUID?) {
+        hasUnsavedEdits = true
+        if SettingsMerge.changesThemeChoice(active: active, dark: dark, to: settings) { themeChoiceUnsaved = true }
+        scheduleSave()
     }
 
     private func scheduleSave() {
@@ -96,14 +118,16 @@ final class AppModel {
         Binding(
             get: { self.settings[keyPath: keyPath] },
             set: {
+                let active = self.settings.activeThemeID, dark = self.settings.darkThemeID
                 self.settings[keyPath: keyPath] = $0
-                self.scheduleSave()
+                self.noteEdit(active: active, dark: dark)
             })
     }
 
     func edit(_ change: (inout KeyboardSettings) -> Void) {
+        let active = settings.activeThemeID, dark = settings.darkThemeID
         change(&settings)
-        scheduleSave()
+        noteEdit(active: active, dark: dark)
     }
 
     // MARK: Themes
@@ -183,29 +207,47 @@ final class AppModel {
 
     /// The settings from before the last restore, kept so it can be undone.
     @ObservationIgnored private(set) var settingsBeforeRestore: KeyboardSettings?
+    @ObservationIgnored private var listsBeforeRestore: BackupLists.Snapshot?
     private(set) var canUndoRestore = false
 
-    func applyRestore(_ restored: KeyboardSettings) {
+    /// Replaces the settings, and My words and My typo fixes when the backup has them. Returns notes for
+    /// the person, such as a list that could not be restored.
+    func applyRestore(_ restored: BackupFile.RestoreResult) -> [String] {
         settingsBeforeRestore = settings
         canUndoRestore = true
         clearHistory()
-        settings = restored
+        settings = restored.settings
+        hasUnsavedEdits = true
+        themeChoiceUnsaved = true
         saveNow()
+        let lists = BackupLists.apply(restored, words: CustomWordsStore.shared(), fixes: PersonalCorrectionsStore.shared())
+        listsBeforeRestore = lists.previous
+        return lists.notes
     }
 
-    func undoRestore() {
-        guard let previous = settingsBeforeRestore else { return }
+    @discardableResult
+    func undoRestore() -> [String] {
+        guard let previous = settingsBeforeRestore else { return [] }
         settings = previous
         settingsBeforeRestore = nil
         canUndoRestore = false
         clearHistory()
+        hasUnsavedEdits = true
+        themeChoiceUnsaved = true
         saveNow()
+        var notes: [String] = []
+        if let lists = listsBeforeRestore {
+            notes = BackupLists.undo(lists, words: CustomWordsStore.shared(), fixes: PersonalCorrectionsStore.shared())
+        }
+        listsBeforeRestore = nil
+        return notes
     }
 
     /// Picks up theme choices the keyboard made, and keeps unsaved edits.
     func reloadKeyboardChoices() {
         guard let disk = try? store.load() else { return }
-        let merged = SettingsMerge.adoptingKeyboardChoices(from: disk, into: settings)
+        let merged = SettingsMerge.adoptingKeyboardChoices(from: disk, into: settings,
+                                                           keepingAppThemeChoice: themeChoiceUnsaved)
         if merged != settings { settings = merged }
     }
 

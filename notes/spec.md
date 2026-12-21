@@ -30,7 +30,7 @@ These shape everything below. Sources are in [research-ios-limits.md](research-i
 | Emoji keyboard extension | A second keyboard, "Accessible Emoji", for emoji only. It shares settings, themes and speech through the app group. Code that both keyboards use lives in `Shared/`, emoji-only code in `Emoji/` |
 | KeyboardCore | Shared layouts, themes, bulk styling, contrast maths and speech rules, tested without a phone |
 
-The app saves settings to a shared App Group container, and the keyboard only reads them. Apple's documentation says reading works without Full Access, but an Apple support reply says otherwise, so this is tested first too. If reading fails, the keyboard uses a built-in high-contrast theme and says why in the app.
+The app saves settings to a shared App Group container, and the keyboard mostly reads them. It also saves a few things of its own in the same container: the theme chosen on its Themes list, and recent emoji. Apple's documentation says reading works without Full Access, but an Apple support reply says otherwise, so this is tested first too. If reading fails, the keyboard uses a built-in high-contrast theme and says why in the app.
 
 There is no network code and no analytics. Typed text is never saved.
 
@@ -208,7 +208,8 @@ The keyboard leaves Apple's button alone. Where a phone doesn't show one, the ne
 - Menu structure of the app. The main menu has five sections with headings: Look (Themes; Size and layout), Typing (Swipe typing; Touch and hold; Spelling and capitals; Saved text), Sound and speech (What it says; Voice; VoiceOver; Sounds and vibration), Emoji (Favourite emoji; Emoji keyboard) and Help (Setup; Try it; Backup and restore; About). Every setting is on exactly one page. A theme in the Themes list opens its own page: Use this theme, Edit colours and keys, Rename, Duplicate, Share as a file, Delete (not for the last theme, and always after asking). When "Type when I touch a key" is on, Swipe typing says so and names Touch and hold, where it is changed.
 - With VoiceOver on, the keyboard's speech goes out as VoiceOver announcements, in VoiceOver's own voice, speed and volume (`SpeechController.announce`). The Voice page's settings apply when VoiceOver is off.
 - Themes can be copied, renamed, exported and imported as files.
-- A backup file holds every theme, setting, favourite and saved text, and can restore them. The app warns that the file contains the saved text.
+- A backup file holds every theme, setting, favourite and saved text, and, as optional fields, My words (added words, contact names and the names left out) and My typo fixes. Old backups without them restore as before and leave the current lists alone; new ones replace the lists, and Undo restore brings them back. Swipe practice is not included. The app warns that the file holds saved text and names from contacts, so it must be kept private.
+- My words and My typo fixes (`my-words.json`, `personal-corrections.json` in the app group): the person's own words, first, middle and last names and nicknames from contacts (read only when asked, only the names kept), and typed-this-meant-that pairs. The app writes them, the keyboard reads them. They are not excluded from iCloud or computer device backups, like the settings, so they come to a new phone. A contact name the person deletes is remembered and not brought back by Update names. An unreadable file is copied aside, never written over, and a file unreadable only because the phone is locked is left alone.
 
 ## Release plan
 

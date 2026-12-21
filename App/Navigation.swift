@@ -37,9 +37,18 @@ final class Navigator {
 }
 
 struct DestinationView: View {
+    @Environment(AppModel.self) private var model
     let destination: Destination
 
     var body: some View {
+        page
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if model.saveFailed { SaveFailureBannerView() }
+            }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch destination {
         case .themes: ThemesView()
         case .themePage(let id): ThemePageView(themeID: id)

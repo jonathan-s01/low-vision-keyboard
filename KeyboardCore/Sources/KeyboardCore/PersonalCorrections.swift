@@ -188,10 +188,18 @@ public struct PersonalCorrectionsStore: Sendable {
     }
 
     /// Empty when nothing is saved or the file can't be read.
-    public func load() -> PersonalCorrections {
-        guard let data = try? Data(contentsOf: fileURL),
-              let list = try? PersonalCorrections.parse(data) else { return PersonalCorrections() }
-        return list.corrections
+    public func load() -> PersonalCorrections { read().value ?? PersonalCorrections() }
+
+    /// Says whether the file is missing, fine, damaged, or only unreadable for now.
+    public func read() -> ListFile<PersonalCorrections> {
+        ListFileReading.read(fileURL, maxBytes: PersonalCorrections.maxBytes) {
+            (try? PersonalCorrections.parse($0))?.corrections
+        }
+    }
+
+    /// Keeps a copy of a damaged file. Returns the copy's name, or nil when it could not be copied.
+    public func keepCopyOfDamagedFile() -> String? {
+        ListFileReading.keepCopy(of: fileURL, called: "personal-corrections")
     }
 
     public func save(_ corrections: PersonalCorrections) throws {
@@ -199,6 +207,6 @@ public struct PersonalCorrectionsStore: Sendable {
             if FileManager.default.fileExists(atPath: fileURL.path) { try FileManager.default.removeItem(at: fileURL) }
             return
         }
-        try corrections.exported().write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try ListFileReading.write(corrections.exported(), to: fileURL)
     }
 }

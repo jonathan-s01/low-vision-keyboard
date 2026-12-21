@@ -13,25 +13,31 @@ struct BackupView: View {
         Form {
             Section {
                 NoticeRow(systemImage: "exclamationmark.triangle", title: "Keep the file private",
-                          text: "The backup file holds all your settings, including your saved text, such as email addresses and phone numbers. Anyone who gets the file can read it. The file is not protected.")
+                          text: "The backup file holds your settings and saved text, such as email addresses and phone numbers, and My words with any names from your contacts. Anyone who gets the file can read it. The file is not protected.")
                 ShareLink(item: FileShare(name: BackupFile.fileName()) { [settings = model.settings] in
-                    try BackupFile.export(settings)
+                    // A list that can't be read now is left out of the file, rather than saved as empty.
+                    try BackupFile.export(settings,
+                                          myWords: CustomWordsStore.shared()?.read().value,
+                                          typoFixes: PersonalCorrectionsStore.shared()?.read().value)
                 }, preview: SharePreview("Accessible Keyboard backup")) {
                     Label("Save a backup file", systemImage: "square.and.arrow.up").frame(minHeight: 44)
                 }
             } header: {
                 Text("Save")
             } footer: {
-                Text("Includes themes, typing, speech, favourite emoji and saved text.")
+                Text("Includes themes, typing, speech, favourite emoji, saved text, My words, names from your contacts and My typo fixes. It does not include swipe practice. If My words or My typo fixes can't be read when you save, they are left out of the file.")
             }
 
             Section {
-                Text("Restoring replaces everything now in the app with what is in the file. You can undo the restore once, until you close the app.")
+                Text("Restoring replaces your settings, saved text, My words, contact names and My typo fixes with what is in the file. A file without My words or typo fixes leaves yours as they are. Swipe practice is not changed. You can undo the restore once, until you close the app.")
                 Button { choosingFile = true } label: {
                     Label("Restore from a backup file", systemImage: "square.and.arrow.down").frame(minHeight: 44)
                 }
                 if model.canUndoRestore {
-                    Button { model.undoRestore() } label: {
+                    Button {
+                        let notes = model.undoRestore()
+                        if !notes.isEmpty { message = notes.joined(separator: " ") }
+                    } label: {
                         Label("Undo restore", systemImage: "arrow.uturn.backward").frame(minHeight: 44)
                     }
                 }
@@ -46,17 +52,17 @@ struct BackupView: View {
             case .failure: message = BackupFile.Failure.unreadable.message
             }
         }
-        .confirmationDialog("Replace all your settings?", isPresented: $confirming, titleVisibility: .visible,
+        .confirmationDialog("Replace your settings?", isPresented: $confirming, titleVisibility: .visible,
                             presenting: pending) { result in
             Button("Replace everything", role: .destructive) {
-                model.applyRestore(result.settings)
+                let notes = model.applyRestore(result)
                 message = "Restored. Use Undo restore if this was a mistake."
+                    + (notes.isEmpty ? "" : " " + notes.joined(separator: " "))
                 pending = nil
             }
             Button("Cancel", role: .cancel) { pending = nil }
         } message: { result in
-            Text("The backup has \(result.settings.themes.count) themes and \(result.settings.savedText.count) saved texts. Everything you have now will be replaced."
-                 + (result.notes.isEmpty ? "" : " " + result.notes.joined(separator: " ")))
+            Text(BackupFile.confirmationText(for: result))
         }
         .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }

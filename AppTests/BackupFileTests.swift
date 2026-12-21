@@ -20,7 +20,6 @@ final class BackupFileTests: XCTestCase {
 
     func testRejectsBadFiles() {
         for text in ["", "nope", "[]", "{}", #"{"format":"x","version":1,"settings":{}}"#,
-                     #"{"format":"accessible-keyboard-backup","version":2,"settings":{}}"#,
                      #"{"format":"accessible-keyboard-backup","version":1}"#] {
             XCTAssertThrowsError(try BackupFile.restore(from: Data(text.utf8)), text) {
                 XCTAssertEqual($0 as? BackupFile.Failure, .notABackup)
@@ -152,5 +151,122 @@ final class BackupFileTests: XCTestCase {
 
     func testApplyRestoreDoesNotNeedUIAndFileNameIsDated() {
         XCTAssertTrue(BackupFile.fileName(on: Date(timeIntervalSince1970: 0)).hasSuffix(".json"))
+    }
+}
+
+final class BackupListsTests: XCTestCase {
+    private func temporaryStores() -> (CustomWordsStore, PersonalCorrectionsStore, URL) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return (CustomWordsStore(fileURL: folder.appendingPathComponent("my-words.json")),
+                PersonalCorrectionsStore(fileURL: folder.appendingPathComponent("personal-corrections.json")), folder)
+    }
+
+    private func lists() -> (CustomWords, PersonalCorrections) {
+        var words = CustomWords()
+        words.add("Zorblat")
+        words.setChosenNames(["Amy", "Bo"], leftOut: ["bo"])
+        var fixes = PersonalCorrections()
+        fixes.add(.init(typo: "teh", intended: "the"))
+        return (words, fixes)
+    }
+
+    func testRoundTripKeepsTheLists() throws {
+        let (words, fixes) = lists()
+        let result = try BackupFile.restore(from: BackupFile.export(KeyboardSettings(), myWords: words, typoFixes: fixes))
+        XCTAssertEqual(result.myWords, words)
+        XCTAssertEqual(result.typoFixes, fixes)
+        XCTAssertTrue(result.notes.isEmpty)
+        XCTAssertTrue(BackupFile.confirmationText(for: result).contains("Swipe practice is not in a backup"))
+    }
+
+    func testOldBackupHasNoLists() throws {
+        let result = try BackupFile.restore(from: BackupFile.export(KeyboardSettings()))
+        XCTAssertNil(result.myWords)
+        XCTAssertNil(result.typoFixes)
+        XCTAssertTrue(BackupFile.confirmationText(for: result).contains("yours stay as they are"))
+    }
+
+    func testBadEntriesAreDropped() throws {
+        let text = #"""
+        {"format":"accessible-keyboard-backup","version":1,"settings":{},
+         "myWords":{"added":["Good","bad1","x","Good"],"names":["Amy",5],"excluded":["Q"]},
+         "typoFixes":{"version":1,"pairs":[{"typo":"teh","intended":"the"},{"typo":"1","intended":"x"},{"typo":"same","intended":"same"}]}}
+        """#
+        let result = try BackupFile.restore(from: Data(text.utf8))
+        XCTAssertEqual(result.myWords?.added, ["Good"])
+        XCTAssertEqual(result.myWords?.names, ["Amy"])
+        XCTAssertEqual(result.typoFixes?.pairs.map(\.typo), ["teh"])
+        XCTAssertFalse(result.notes.isEmpty)
+    }
+
+    func testNewerVersionIsSaidPlainly() {
+        let text = #"{"format":"accessible-keyboard-backup","version":2,"settings":{}}"#
+        XCTAssertThrowsError(try BackupFile.restore(from: Data(text.utf8))) {
+            XCTAssertEqual($0 as? BackupFile.Failure, .newerVersion)
+            XCTAssertTrue(BackupFile.Failure.newerVersion.message.contains("newer version"))
+        }
+    }
+
+    func testRestoreReplacesListsAndUndoBringsThemBack() throws {
+        let (words, fixes) = lists()
+        let (wordStore, fixStore, folder) = temporaryStores()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var mine = CustomWords(); mine.add("Mine")
+        try wordStore.save(mine)
+        let result = BackupFile.RestoreResult(settings: KeyboardSettings(), notes: [], myWords: words, typoFixes: fixes)
+        let applied = BackupLists.apply(result, words: wordStore, fixes: fixStore)
+        XCTAssertTrue(applied.notes.isEmpty)
+        XCTAssertEqual(wordStore.load(), words)
+        XCTAssertEqual(fixStore.load(), fixes)
+        XCTAssertTrue(BackupLists.undo(applied.previous, words: wordStore, fixes: fixStore).isEmpty)
+        XCTAssertEqual(wordStore.load(), mine)
+        XCTAssertTrue(fixStore.load().isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixStore.fileURL.path))
+    }
+
+    func testBackupWithoutListsLeavesThemAlone() throws {
+        let (wordStore, fixStore, folder) = temporaryStores()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var mine = CustomWords(); mine.add("Mine")
+        try wordStore.save(mine)
+        let applied = BackupLists.apply(.init(settings: KeyboardSettings(), notes: []), words: wordStore, fixes: fixStore)
+        XCTAssertNil(applied.previous.myWords)
+        XCTAssertEqual(wordStore.load(), mine)
+    }
+
+    func testDamagedListIsNotReplaced() throws {
+        let (words, _) = lists()
+        let (wordStore, fixStore, folder) = temporaryStores()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("junk".utf8).write(to: wordStore.fileURL)
+        let result = BackupFile.RestoreResult(settings: KeyboardSettings(), notes: [], myWords: words)
+        let applied = BackupLists.apply(result, words: wordStore, fixes: fixStore)
+        XCTAssertEqual(applied.notes.count, 1)
+        XCTAssertEqual(try Data(contentsOf: wordStore.fileURL), Data("junk".utf8))
+    }
+
+    func testOpeningADamagedFileKeepsACopyAndNoStoreSaysSo() throws {
+        let (wordStore, _, folder) = temporaryStores()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("junk".utf8).write(to: wordStore.fileURL)
+        let opened = ListOpening.words(wordStore)
+        XCTAssertTrue(opened.canSave)
+        XCTAssertTrue(opened.notice?.contains("A copy was kept") == true)
+        XCTAssertFalse(ListOpening.words(nil).canSave)
+        XCTAssertTrue(ListOpening.words(nil).notice?.contains("can't be saved") == true)
+    }
+
+    func testRestoreCleansEmojiSizesAndLayouts() {
+        var typing = TypingSettings()
+        typing.emojiSearchSize = 500
+        typing.emojiKeyboardHeightFraction = 0.01
+        XCTAssertEqual(BackupFile.sanitized(typing).emojiSearchSize, 64)
+        XCTAssertEqual(BackupFile.sanitized(typing).emojiKeyboardHeightFraction, 0.25)
+        let key = Key(id: "a", label: "a", spokenName: "a", action: .character("a"), category: .consonant, width: 1)
+        typing.customLayouts.letters = Array(repeating: Array(repeating: key, count: 40), count: 40)
+        let cleaned = BackupFile.sanitized(typing).customLayouts.letters
+        XCTAssertLessThanOrEqual(cleaned.count, LayoutRules.maxRows)
+        XCTAssertTrue(cleaned.allSatisfy { $0.count <= LayoutRules.maxKeysPerRow })
     }
 }

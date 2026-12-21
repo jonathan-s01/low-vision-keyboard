@@ -12,6 +12,10 @@ public struct LayoutIssue: Hashable, Sendable, Identifiable {
 public enum LayoutRules {
     public static let widthRange: ClosedRange<Double> = 0.5...10
     public static let textLength = 1...4
+    /// The most rows and keys in a row a custom page can have. The editor never goes past these, and
+    /// a file with more is cut back.
+    public static let maxRows = 8
+    public static let maxKeysPerRow = 16
 
     /// The pages a person can customise.
     public static let pages: [KeyboardPage] = [.letters, .numbers, .symbols]
@@ -103,8 +107,8 @@ public enum LayoutRules {
     /// returns an empty page. A page that can't be customised comes back unchanged.
     public static func repair(_ rows: [[Key]], page: KeyboardPage) -> [[Key]] {
         guard pages.contains(page) else { return rows }
-        var fixed: [[Key]] = rows.compactMap { row in
-            let keys = row.compactMap(sanitised)
+        var fixed: [[Key]] = rows.prefix(maxRows).compactMap { row in
+            let keys = row.prefix(maxKeysPerRow).compactMap(sanitised)
             return keys.isEmpty ? nil : keys
         }
         if fixed.isEmpty { return standardRows(for: page) }
@@ -128,7 +132,10 @@ public enum LayoutRules {
                           action: key.action, category: key.category, width: key.width)
             }
             used.insert(key.id)
-            fixed[rowForMissing(requirement.standard, rowCount: fixed.count)].append(key)
+            // A full row gives up its last key so the page still has what it needs.
+            let target = rowForMissing(requirement.standard, rowCount: fixed.count)
+            if fixed[target].count >= maxKeysPerRow { fixed[target].removeLast() }
+            fixed[target].append(key)
         }
         return fixed
     }
@@ -273,7 +280,7 @@ public enum LayoutEditing {
     @discardableResult
     public static func addKey(_ kind: NewKeyKind, to rows: inout [[Key]], page: KeyboardPage, row: Int,
                               at index: Int? = nil, uuid: () -> UUID = UUID.init) -> Key? {
-        guard rows.indices.contains(row) else { return nil }
+        guard rows.indices.contains(row), rows[row].count < LayoutRules.maxKeysPerRow else { return nil }
         let used = ids(rows, page: page)
         let key: Key
         switch kind {
@@ -310,7 +317,8 @@ public enum LayoutEditing {
     /// Moves a key to `toIndex` (its final index) in `toRow`. The destination index is clamped.
     public static func moveKey(in rows: inout [[Key]], fromRow: Int, fromIndex: Int, toRow: Int, toIndex: Int) {
         guard rows.indices.contains(fromRow), rows[fromRow].indices.contains(fromIndex),
-              rows.indices.contains(toRow) else { return }
+              rows.indices.contains(toRow),
+              fromRow == toRow || rows[toRow].count < LayoutRules.maxKeysPerRow else { return }
         let key = rows[fromRow].remove(at: fromIndex)
         rows[toRow].insert(key, at: min(max(toIndex, 0), rows[toRow].count))
     }
@@ -327,6 +335,7 @@ public enum LayoutEditing {
     }
 
     public static func addRow(to rows: inout [[Key]], at index: Int? = nil) {
+        guard rows.count < LayoutRules.maxRows else { return }
         rows.insert([], at: min(max(index ?? rows.count, 0), rows.count))
     }
 

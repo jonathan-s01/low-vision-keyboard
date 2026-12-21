@@ -57,6 +57,10 @@ struct CustomLayoutView: View {
                     Label("Add a row", systemImage: "plus")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
+                .disabled(rows.count >= LayoutRules.maxRows)
+                if rows.count >= LayoutRules.maxRows {
+                    Text("A page can have up to \(LayoutRules.maxRows) rows.").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if rows.count > 1 { reorderRowsSection }
             Section {
@@ -295,6 +299,10 @@ struct CustomLayoutView: View {
               rows.indices.contains(target) else { return }
         let key = rows[ref.row][ref.index]
         let end = rows[target].count
+        guard target == ref.row || end < LayoutRules.maxKeysPerRow else {
+            announce("Row \(target + 1) is full. A row can have up to \(LayoutRules.maxKeysPerRow) keys.")
+            return
+        }
         change { LayoutEditing.moveKey(in: &$0, fromRow: ref.row, fromIndex: ref.index, toRow: target, toIndex: end) }
         announce("Key \(keyName(key)) moved to row \(target + 1), position \(end + 1).")
     }
@@ -310,6 +318,10 @@ struct CustomLayoutView: View {
         guard rows.indices.contains(ref.row), rows[ref.row].indices.contains(ref.index) else { return }
         let key = rows[ref.row][ref.index]
         let page = page
+        guard rows[ref.row].count < LayoutRules.maxKeysPerRow else {
+            announce("Row \(ref.row + 1) is full. A row can have up to \(LayoutRules.maxKeysPerRow) keys.")
+            return
+        }
         change { LayoutEditing.addKey(.copy(of: key), to: &$0, page: page, row: ref.row, at: ref.index + 1) }
         announce("Copy of key \(keyName(key)) added after it.")
     }
@@ -534,7 +546,12 @@ private struct AddKeyView: View {
             added = LayoutEditing.addKey(kind, to: &settings.typing.customLayouts[page], page: page, row: row)
             if added != nil, settings.typing.arrangement != .custom { settings.typing.arrangement = .custom }
         }
-        guard let added else { return }
+        guard let added else {
+            let pageRows = model.settings.typing.customLayouts[page]
+            guard pageRows.indices.contains(row), pageRows[row].count >= LayoutRules.maxKeysPerRow else { return }
+            AccessibilityNotification.Announcement("Row \(row + 1) is full. A row can have up to \(LayoutRules.maxKeysPerRow) keys.").post()
+            return
+        }
         AccessibilityNotification.Announcement("Key \(keyName(added)) added to row \(row + 1).").post()
         dismiss()
     }

@@ -37,3 +37,12 @@ final class SwipePracticeSupportTests: XCTestCase {
         XCTAssertEqual(BackupFile.sanitized(typing).swipeOffset, SwipeOffset(x: 0, y: 0.1))
     }
 }
+
+final class SwipeCorrectionWordsTests: XCTestCase {
+    func testTurningOffAnEarlierCorrection() {
+        let on = SwipeOffset(x: 0.1, y: 0.1)
+        XCTAssertTrue(SwipePracticeWords.turnsOffEarlierCorrection(earlier: on, recommended: .zero))
+        XCTAssertFalse(SwipePracticeWords.turnsOffEarlierCorrection(earlier: .zero, recommended: .zero))
+        XCTAssertFalse(SwipePracticeWords.turnsOffEarlierCorrection(earlier: on, recommended: on))
+    }
+}

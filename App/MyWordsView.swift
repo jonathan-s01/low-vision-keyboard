@@ -13,11 +13,18 @@ struct MyWordsView: View {
     @State private var confirmingClear = false
     @State private var message: String?
     @State private var choosing: FoundNames?
-    @State private var editing: String?
+    @State private var editing: EditedWord?
+    @State private var canSave = true
+    @State private var listNotice: String?
     @State private var edited = ""
     @State private var choosingFile = false
 
     private var store: CustomWordsStore? { CustomWordsStore.shared() }
+
+    private struct EditedWord: Equatable {
+        let word: String
+        let source: CustomWords.Source
+    }
 
     private func shown(_ list: [String]) -> [String] {
         let sorted = list.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
@@ -26,6 +33,11 @@ struct MyWordsView: View {
 
     var body: some View {
         Form {
+            if let listNotice {
+                Section {
+                    NoticeRow(systemImage: "exclamationmark.triangle", title: "About this list", text: listNotice)
+                }
+            }
             Section {
                 TextField("New word", text: $newWord)
                     .textInputAutocapitalization(.never)
@@ -59,8 +71,8 @@ struct MyWordsView: View {
                             .frame(minHeight: 44)
                     }
                 }
-                NoticeRow(systemImage: "lock", title: "Only names, only on this device",
-                          text: "First names, last names and nicknames are kept in the keyboard's private storage. Numbers, emails and everything else are not read, and nothing is sent anywhere.")
+                NoticeRow(systemImage: "lock", title: "Only names, kept on this phone",
+                          text: "First, middle and last names and nicknames are kept in the keyboard's private storage on this phone. Numbers, emails and everything else are not read, and the app sends nothing anywhere. Like your settings, the list is part of an iCloud or computer backup of the phone, so it comes with you to a new phone.")
             } header: {
                 Text("Contacts")
             }
@@ -81,8 +93,8 @@ struct MyWordsView: View {
                 Text("A text file with one word on each line also works. A saved file includes contact names, so keep it private.")
             }
 
-            wordSection("Added by me", words.added)
-            wordSection("From contacts", words.names)
+            wordSection("Added by me", words.added, source: .added)
+            wordSection("From contacts", words.names, source: .name)
 
             if !words.isEmpty {
                 Section {
@@ -96,7 +108,10 @@ struct MyWordsView: View {
         .searchable(text: $search, prompt: "Search my words")
         .onAppear {
             guard !loaded else { return }
-            words = store?.load() ?? CustomWords()
+            let opened = ListOpening.words(store)
+            words = opened.value
+            canSave = opened.canSave
+            listNotice = opened.notice
             loaded = true
         }
         .sheet(item: $choosing) { found in
@@ -110,7 +125,7 @@ struct MyWordsView: View {
             TextField("Word", text: $edited).autocorrectionDisabled()
             Button("Save") {
                 if let old = editing {
-                    if words.replace(old, with: edited) { save() } else { message = "That is not a word this list can hold." }
+                    if words.replace(old.word, with: edited, in: old.source) { save() } else { message = "That is not a word this list can hold." }
                 }
                 editing = nil
             }
@@ -123,6 +138,10 @@ struct MyWordsView: View {
                 return
             }
             let outcome = words.importWords(data)
+            guard outcome.recognised else {
+                message = "That file isn't a list of words from this app, and it isn't plain text with one word on each line. Nothing was imported."
+                return
+            }
             save()
             message = "Added \(outcome.added) words."
                 + (outcome.skipped == 0 ? "" : " \(outcome.skipped) were not valid.")
@@ -142,17 +161,17 @@ struct MyWordsView: View {
     }
 
     @ViewBuilder
-    private func wordSection(_ title: String, _ list: [String]) -> some View {
+    private func wordSection(_ title: String, _ list: [String], source: CustomWords.Source) -> some View {
         if !list.isEmpty {
             Section {
                 ForEach(shown(list), id: \.self) { word in
-                    Button { edited = word; editing = word } label: {
+                    Button { edited = word; editing = EditedWord(word: word, source: source) } label: {
                         Text(word).foregroundStyle(.primary).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                         .accessibilityHint("Edit")
-                        .accessibilityAction(named: "Delete") { remove(word) }
+                        .accessibilityAction(named: "Delete") { remove(word, from: source) }
                         .swipeActions {
-                            Button(role: .destructive) { remove(word) } label: { Label("Delete", systemImage: "trash") }
+                            Button(role: .destructive) { remove(word, from: source) } label: { Label("Delete", systemImage: "trash") }
                         }
                 }
             } header: {
@@ -169,12 +188,17 @@ struct MyWordsView: View {
         save()
     }
 
-    private func remove(_ word: String) {
-        words.remove(word)
+    private func remove(_ word: String, from source: CustomWords.Source) {
+        words.remove(word, from: source)
         save()
     }
 
     private func save() {
+        guard store != nil else { message = ListOpening.noStorage("My words"); return }
+        guard canSave else {
+            message = "Changes to this list are switched off, see the note at the top of the page. Nothing was saved."
+            return
+        }
         do { try store?.save(words) } catch { message = "The words could not be saved on this device." }
     }
 
@@ -233,18 +257,25 @@ private struct ChooseNamesView: View {
         self.onDone = onDone
     }
 
+    /// The names the search leaves showing, or all of them when nothing is searched for.
+    private var shown: [String] {
+        search.isEmpty ? found : found.filter { $0.localizedCaseInsensitiveContains(search) }
+    }
+
+    private var shownKeys: Set<String> { Set(shown.map { $0.lowercased() }) }
+
+    private var tickAllTitle: String { search.isEmpty ? "Tick all" : "Tick the \(shown.count) shown" }
+    private var untickAllTitle: String { search.isEmpty ? "Untick all" : "Untick the \(shown.count) shown" }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Button { leftOut = [] } label: { Text("Tick all").frame(minHeight: 44) }
-                    Button { leftOut = Set(found.map { $0.lowercased() }) } label: {
-                        Text("Untick all").frame(minHeight: 44)
-                    }
+                    Button { leftOut.subtract(shownKeys) } label: { Text(tickAllTitle).frame(minHeight: 44) }
+                    Button { leftOut.formUnion(shownKeys) } label: { Text(untickAllTitle).frame(minHeight: 44) }
                 }
                 Section("\(found.count) names found") {
-                    ForEach(found.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) },
-                            id: \.self) { name in
+                    ForEach(shown, id: \.self) { name in
                         Toggle(name, isOn: Binding(
                             get: { !leftOut.contains(name.lowercased()) },
                             set: { on in
