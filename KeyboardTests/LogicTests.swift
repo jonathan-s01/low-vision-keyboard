@@ -86,6 +86,7 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(Accents.choices(for: "e").contains("é"))
         XCTAssertTrue(Accents.choices(for: "E").contains("É"))
         XCTAssertTrue(Accents.choices(for: "q").isEmpty)
+        XCTAssertTrue(Accents.choices(for: "S").allSatisfy { $0.count == 1 })
     }
 
     func testOrderedQueueWaitsForReservedSlot() {

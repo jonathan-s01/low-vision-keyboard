@@ -96,8 +96,11 @@ final class WordStore: @unchecked Sendable {
         let entries = zip(decoder.words, decoder.logCounts).map { (word: $0, logCount: Double($1)) }
         let built = Autocorrector(words: entries, neverSuggest: decoder.neverSuggest)
         lock.lock()
-        if started == generation { corrector = built }
-        buildingCorrector = false
+        // A build for an older word list must not clear the flag of the one now running.
+        if started == generation {
+            corrector = built
+            buildingCorrector = false
+        }
         lock.unlock()
     }
 }

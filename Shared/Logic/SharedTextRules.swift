@@ -43,6 +43,6 @@ enum Accents {
     static func choices(for letter: String) -> [String] {
         guard letter.count == 1, let base = letter.lowercased().first,
               let list = table[base] else { return [] }
-        return letter == letter.lowercased() ? list : list.map { $0.uppercased() }
+        return letter == letter.lowercased() ? list : list.map { $0 == "ß" ? "ẞ" : $0.uppercased() }
     }
 }

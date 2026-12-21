@@ -37,6 +37,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private var theme = Theme.starters[0]
     private var lexiconRequested = false
     private var themeOverride: (active: UUID?, dark: UUID?) = (nil, nil)
+    /// The themes the app had saved when settings were last read.
+    private var savedThemes: (active: UUID, dark: UUID?)?
     private var cachedNeighbors: (key: [String], map: [Character: Set<Character>])?
 
     private lazy var text = TextController(proxyProvider: { [unowned self] in self.textDocumentProxy })
@@ -101,7 +103,11 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        apply(loadSettings())
+        let loaded = loadSettings()
+        // A theme chosen in the app since then beats one picked here that couldn't be saved.
+        if let savedThemes, savedThemes != (loaded.activeThemeID, loaded.darkThemeID) { themeOverride = (nil, nil) }
+        savedThemes = (loaded.activeThemeID, loaded.darkThemeID)
+        apply(loaded)
         text.externalChange(force: true)
         refreshState()
         let center = NotificationCenter.default

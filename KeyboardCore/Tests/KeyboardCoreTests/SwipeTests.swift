@@ -440,6 +440,16 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
         #expect(found.contains("Dick"), "\(found)")
     }
 
+    /// The person's own words once switched off the word-pair data without a sign.
+    @Test func ownWordsKeepWordPairs() throws {
+        let plain = try TemplateSwipeDecoder.bundled()
+        let own = try TemplateSwipeDecoder.bundled(extraWords: ["Zorvex", "Dick"])
+        let position = try #require(plain.words.firstIndex(of: "you"))
+        let expected = try #require(plain.bigrams?.context(previousWord: "thank")?.cost(of: position))
+        #expect(own.words[position] == "you")
+        #expect(own.bigrams?.context(previousWord: "thank")?.cost(of: position) == expected)
+    }
+
     @Test func bundledListIsLoadedAndKnown() {
         let blocked = decoder.neverSuggest
         #expect(blocked.contains("fuck"))

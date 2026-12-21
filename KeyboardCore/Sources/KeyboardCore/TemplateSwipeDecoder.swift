@@ -146,6 +146,9 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
             }
         }
         let filtered = bundledNeverSuggest()
+        // The word-pair data checks it was built for exactly this list, so it gets the list without the
+        // person's words. Theirs are added after it, or replace an entry in place, so positions still match.
+        let bundledWords = entries.map(\.word)
         if !extraWords.isEmpty {
             var known: [String: Int] = [:]
             for (index, entry) in entries.enumerated() { known[entry.word.lowercased()] = index }
@@ -156,7 +159,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
                         entries[index] = (word, extraWordLogCount)
                     }
                 } else {
-                    // After the bundled words, so the word-pair data still lines up.
+                    // After the bundled words, so positions in the word-pair data stay right.
                     known[word.lowercased()] = entries.count
                     entries.append((word, extraWordLogCount))
                 }
@@ -165,7 +168,7 @@ public final class TemplateSwipeDecoder: SwipeDecoding, @unchecked Sendable {
         // A filtered word the person added themselves, such as a contact called Dick, is suggested.
         let neverSuggest = filtered.subtracting(extraWords.map { $0.lowercased() })
         return TemplateSwipeDecoder(words: entries, tuning: tuning, neverSuggest: neverSuggest,
-                                    bigrams: { BigramModel.bundled(words: $0) })
+                                    bigrams: { _ in BigramModel.bundled(words: bundledWords) })
     }
 
     /// The bundled `blocked.txt` (built by `scripts/make_blocklist.py`), one lowercase word a line.

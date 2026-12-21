@@ -71,6 +71,8 @@ final class TextController {
     private var lastWasSpace = false
     private var lastSpaceTime: TimeInterval = 0
     private var wordIsSwiped = false
+    /// The word at the cursor came from saved text or paste, so autocorrect must leave it alone.
+    private var wordIsItem = false
     /// Swiped words deleted straight after they were typed, so the next swipe can avoid them.
     private var rejected: [String] = []
     /// The word's first letter was capitalised with shift the person pressed.
@@ -129,6 +131,7 @@ final class TextController {
             append(text)
             clearTransient()
             wordIsSwiped = false
+            wordIsItem = text.last?.isWhitespace == false
             rejected = []
             lastWasSpace = false
             afterEdit()
@@ -439,6 +442,7 @@ final class TextController {
         append(text)
         clearTransient()
         wordIsSwiped = false
+        if text.last?.isWhitespace == true { wordIsItem = false }
         rejected = []
         lastWasSpace = false
     }
@@ -476,7 +480,7 @@ final class TextController {
     /// and updates our own record. The caller must pass the result to `insert`, which edits the field.
     private func autocorrectWord(trigger: String) -> (typed: String, corrected: String)? {
         guard settings.typing.autocorrect, AutocorrectRules.isTrigger(trigger),
-              swipe == nil, !wordIsSwiped, fieldAllowsAutocorrect else { return nil }
+              swipe == nil, !wordIsSwiped, !wordIsItem, fieldAllowsAutocorrect else { return nil }
         let proxy = self.proxy
         if proxy.documentContextAfterInput?.first?.isLetter == true { return nil }
         let typed = SpeechPlanner.trailingWord(in: planner.typedBuffer)
@@ -537,6 +541,7 @@ final class TextController {
         clearTransient()
         swipe = SwipeRecord(word: shown, candidates: words, chosen: 0, mode: mode)
         wordIsSwiped = true
+        wordIsItem = false
         lastWasSpace = false
         afterEdit()
     }
@@ -664,6 +669,7 @@ final class TextController {
         clearTransient()
         rejected = []
         wordIsSwiped = false
+        wordIsItem = false
         wordIsName = false
         tail = nil
         deleteView = nil

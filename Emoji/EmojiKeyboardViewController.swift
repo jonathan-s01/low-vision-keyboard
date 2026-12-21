@@ -84,6 +84,9 @@ final class EmojiKeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        // The emoji on screen are needed. They are only let go while the keyboard is hidden, and load
+        // again when it next appears.
+        guard viewIfLoaded?.window == nil else { return }
         sections = []
         emojiLoaded = false
         emojiLoading = false

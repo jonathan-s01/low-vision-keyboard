@@ -81,6 +81,8 @@ final class TouchController {
     // MARK: Events
 
     func began(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        // This is the only finger down, so the lift that should have ended ignoring never reached us.
+        if ignoringFingers, Self.fingersDown(event, fallback: touches) == 1 { ignoringFingers = false }
         if policy.ignoresMultipleFingers, ignoringFingers || Self.fingersDown(event, fallback: touches) > 1 {
             if !ignoringFingers {
                 cancelAll()
