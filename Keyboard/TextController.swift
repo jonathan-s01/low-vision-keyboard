@@ -54,6 +54,7 @@ final class TextController {
     var onRepeatDeleted: (() -> Void)?
     /// Nil until the word list has loaded. Asking for it starts the load.
     var correctorProvider: () -> Autocorrector? = { nil }
+    var personalProvider: () -> PersonalCorrections? = { nil }
     var neighborsProvider: () -> [Character: Set<Character>] = { [:] }
     var lexicon = LexiconIndex()
 
@@ -70,6 +71,8 @@ final class TextController {
     private var lastWasSpace = false
     private var lastSpaceTime: TimeInterval = 0
     private var wordIsSwiped = false
+    /// Swiped words deleted straight after they were typed, so the next swipe can avoid them.
+    private var rejected: [String] = []
     /// The word's first letter was capitalised with shift the person pressed.
     private var wordIsName = false
     private var restored: Set<String> = []
@@ -126,6 +129,7 @@ final class TextController {
             append(text)
             clearTransient()
             wordIsSwiped = false
+            rejected = []
             lastWasSpace = false
             afterEdit()
         }
@@ -207,6 +211,12 @@ final class TextController {
         guard let last = before.last, !last.isNewline else { return nil }
         let token = before.split(whereSeparator: \.isWhitespace).last.map(String.init)
         return token?.isEmpty == false ? token : nil
+    }
+
+    /// Words the next swipe is unlikely to mean. A swiped word that was kept ends the retry.
+    func rejectedForSwipe() -> [String] {
+        if swipe != nil { rejected = [] }
+        return rejected
     }
 
     func lastWordBeforeCursor() -> String {
@@ -333,6 +343,7 @@ final class TextController {
             restore(record)
             return
         }
+        if let record = swipe { rejected.append(record.word) }
         if settings.typing.deleteRemovesSwipedWord, let record = swipe {
             if repeating { onRepeatDeleted?() }
             ensureTail()
@@ -428,6 +439,7 @@ final class TextController {
         append(text)
         clearTransient()
         wordIsSwiped = false
+        rejected = []
         lastWasSpace = false
     }
 
@@ -474,9 +486,10 @@ final class TextController {
         guard recent.hasSuffix(String(typed.suffix(recent.count))) else { return nil }
         let corrector = correctorProvider()
         let neighbors = neighborsProvider()
+        let personal = settings.typing.personalCorrections ? personalProvider() : nil
         guard let corrected = AutocorrectRules.correction(
             for: typed, restored: restored, lexicon: lexicon, isName: wordIsName,
-            find: { corrector?.correction(for: $0, neighbors: neighbors) }) else { return nil }
+            find: { corrector?.correction(for: $0, neighbors: neighbors, personal: personal) }) else { return nil }
         tracker.noteEdit(at: now())
         // The text field itself is changed by `insert`, after the word has been said.
         _ = planner.deletedWord(typed)
@@ -649,6 +662,7 @@ final class TextController {
     private func forgetPosition() {
         planner.reset()
         clearTransient()
+        rejected = []
         wordIsSwiped = false
         wordIsName = false
         tail = nil

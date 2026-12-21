@@ -12,14 +12,18 @@ struct KeyEntry: Hashable {
 struct KeyContext: Hashable {
     var showsNumberRow = false
     var arrangement = LetterArrangement.qwerty
+    var customLayouts = CustomLayouts()
 
-    init(showsNumberRow: Bool = false, arrangement: LetterArrangement = .qwerty) {
+    init(showsNumberRow: Bool = false, arrangement: LetterArrangement = .qwerty,
+         customLayouts: CustomLayouts = CustomLayouts()) {
         self.showsNumberRow = showsNumberRow
         self.arrangement = arrangement
+        self.customLayouts = customLayouts
     }
 
     init(_ typing: TypingSettings) {
-        self.init(showsNumberRow: typing.showsNumberRow, arrangement: typing.arrangement)
+        self.init(showsNumberRow: typing.showsNumberRow, arrangement: typing.arrangement,
+                  customLayouts: typing.customLayouts)
     }
 }
 
@@ -29,7 +33,7 @@ extension KeyboardPage {
         case .letters: "Letters"
         case .numbers: "Numbers"
         case .symbols: "Symbols"
-        case .emoji: "Emoji"
+        case .emoji: "Emoji keyboard"
         case .savedText: "Saved text"
         case .tools: "Tools"
         }
@@ -65,16 +69,23 @@ extension LetterArrangement {
         switch self {
         case .qwerty: "QWERTY"
         case .wide: "Wide keys, A to Z"
+        case .custom: "Custom"
         }
     }
 }
 
 /// Lists the keys a theme can style.
 enum KeyCatalog {
-    static let pages: [KeyboardPage] = [.letters, .numbers, .symbols]
+    static let pages: [KeyboardPage] = [.letters, .numbers, .symbols, .emoji]
+
+    /// The emoji keyboard parts that have no readable text, so the contrast and findability checks skip them.
+    /// The heading has no key shape of its own, so only its text is checked.
+    static let noContrastCheck: Set<String> = [EmojiPart.categoryBar.id]
+    static let noFindabilityCheck: Set<String> = [EmojiPart.categoryBar.id, EmojiPart.heading.id]
 
     static func layout(page: KeyboardPage, context: KeyContext) -> KeyboardLayout? {
-        KeyboardLayout.layout(for: page, arrangement: context.arrangement)
+        if page == .emoji { return .emojiKeyboard }
+        return KeyboardLayout.layout(for: page, arrangement: context.arrangement, custom: context.customLayouts)
     }
 
     static func entries(page: KeyboardPage, context: KeyContext) -> [KeyEntry] {

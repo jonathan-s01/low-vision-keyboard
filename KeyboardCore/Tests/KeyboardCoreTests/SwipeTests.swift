@@ -40,11 +40,15 @@ struct Setup {
     let keyHeight: Double
 
     init(width: Double, height: Double) {
-        geometry = KeyboardGeometry(layout: .letters, size: CGSize(width: width, height: height), spacing: 6)
+        self.init(layout: .letters, width: width, height: height)
+    }
+
+    init(layout: KeyboardLayout, width: Double, height: Double) {
+        geometry = KeyboardGeometry(layout: layout, size: CGSize(width: width, height: height), spacing: 6)
         centers = geometry.letterCenters
-        let q = geometry.keys.first { $0.key.id == "q" }!.frame
-        keyWidth = q.width
-        keyHeight = q.height
+        let letter = geometry.keys.first { $0.key.action == .character("e") }!.frame
+        keyWidth = letter.width
+        keyHeight = letter.height
     }
 
     /// A finger path through the word's letters, a point about every tenth of a key.
@@ -148,9 +152,10 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
     @Test func exactPathsWinUnlessTheTemplateIsShared() {
         for (name, setup) in setups {
             for word in ["coffee", "swipe", "hello", "keyboard", "thanks", "tomorrow", "because", "their", "people"] {
-                // "coffee" and "code" differ by one neighbouring key, so either may come first.
+                // "coffee" and "code" differ by one neighbouring key, so either may come first. So do
+                // "swipe" and the much commoner "store", which run along the top row.
                 let found = top(word, setup)
-                #expect(word == "coffee" ? found.contains(word) : found.first == word, "\(name) \(word) \(found)")
+                #expect(["coffee", "swipe"].contains(word) ? found.contains(word) : found.first == word, "\(name) \(word) \(found)")
             }
         }
     }
@@ -161,6 +166,68 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
             let found = top(a, setup, limit: 3)
             #expect(found.contains(a) && found.contains(b), "\(a) \(b) \(found)")
         }
+    }
+
+    /// "into" with the corner at T pulled some of the way down to F.
+    private func into(_ setup: Setup, pulled: Double, down: Double = 0) -> [CGPoint] {
+        let t = setup.centers["t"]!, f = setup.centers["f"]!
+        let corners = [setup.centers["i"]!, setup.centers["n"]!,
+                       CGPoint(x: t.x + (f.x - t.x) * pulled, y: t.y + (f.y - t.y) * pulled), setup.centers["o"]!]
+        var path = [corners[0]]
+        for (a, b) in zip(corners, corners.dropFirst()) {
+            for step in 1...20 {
+                let part = Double(step) / 20
+                path.append(CGPoint(x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part))
+            }
+        }
+        return path.map { CGPoint(x: $0.x, y: $0.y + down * setup.keyHeight) }
+    }
+
+    @Test func intoBeatsInfoUntilTheCornerIsNearlyAtF() {
+        for (name, setup) in setups {
+            func first(_ pulled: Double, down: Double = 0) -> String? {
+                decoder.candidates(for: into(setup, pulled: pulled, down: down), letterCenters: setup.centers,
+                                   keyWidth: setup.keyWidth, limit: 3).first?.word
+            }
+            print("INTO \(name)", stride(from: 0.0, through: 1, by: 0.1).map { first($0) ?? "-" },
+                  "low", stride(from: 0.0, through: 1, by: 0.1).map { first($0, down: 0.15) ?? "-" })
+            for pulled in [0, 0.2, 0.4, 0.5] { #expect(first(pulled) == "into", "\(name) \(pulled)") }
+            #expect(first(1) == "info", "\(name)")
+        }
+    }
+
+    /// Slowing down at a letter is a sign it was meant.
+    @Test func slowingDownAtALetterFavoursIt() {
+        let setup = setups[0].1
+        // P to T passes over O, I and U, so "pot", "pit" and "put" share one straight path.
+        let p = setup.centers["p"]!, t = setup.centers["t"]!
+        let path = (0...60).map { CGPoint(x: p.x + (t.x - p.x) * Double($0) / 60, y: p.y) }
+        func first(_ times: [Double]?) -> [SwipeCandidate] {
+            decoder.candidates(for: path, times: times, letterCenters: setup.centers, keyWidth: setup.keyWidth,
+                               limit: 6, previousWord: nil)
+        }
+        for (letter, word) in [("o", "pot"), ("i", "pit"), ("u", "put")] {
+            let x = setup.centers[Character(letter)]!.x
+            var now = 0.0
+            let times = path.map { point -> Double in
+                now += abs(point.x - x) < setup.keyWidth * 0.2 ? 0.06 : 0.008
+                return now
+            }
+            let found = first(times).map(\.word).filter { ["pot", "pit", "put"].contains($0) }
+            #expect(found.first == word, "\(word) \(found)")
+        }
+        #expect(first([0, 1]) == first(nil))  // The wrong number of times is ignored.
+        #expect(first([Double](repeating: 5, count: path.count)) == first(nil))
+    }
+
+    @Test func aDeletedWordDropsDownTheList() {
+        let list = [SwipeCandidate(word: "info", score: 5), SwipeCandidate(word: "into", score: 4.5),
+                    SwipeCandidate(word: "onto", score: 1)]
+        #expect(SwipeRetry.rerank(list, rejected: []).map(\.word) == ["info", "into", "onto"])
+        #expect(SwipeRetry.rerank(list, rejected: ["Info"]).map(\.word) == ["into", "info", "onto"])
+        #expect(SwipeRetry.rerank(list, rejected: ["info", "into"]).map(\.word) == ["info", "into", "onto"])
+        let clear = [SwipeCandidate(word: "info", score: 9), SwipeCandidate(word: "into", score: 4)]
+        #expect(SwipeRetry.rerank(clear, rejected: ["info"]).first?.word == "info")
     }
 
     @Test func straightSwipesOfCommonWords() {
@@ -269,18 +336,13 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
         for item in spec.split(separator: ",") {
             let kv = item.split(separator: "="); let v = kv.count > 1 ? Double(kv[1])! : 0
             switch kv[0] {
-            case "n": t.sampleCount = Int(v)
-            case "ss": t.shapeSigma = v
-            case "ls": t.locationSigma = v
-            case "es": t.endpointSigma = v
-            case "ps": t.passSigma = v
-            case "fs": t.pathFitSigma = v
             case "fw": t.frequencyWeight = v
             case "bw": t.bigramWeight = v
             case "bm": t.bigramMix = v
-            case "cw": t.cornerWeight = v
+            case "ps": t.passSpeed = v
+            case "sf": t.slowFit = v
+            case "pl": t.perLetter = v
             case "ek": t.endKeys = Int(v)
-            case "pc": t.passCap = v
             case "er": t.endReach = v
             default: break
             }
@@ -299,14 +361,18 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
             let usePrevious = ProcessInfo.processInfo.environment["PREV"] != "0"
             let keyWidthScale = Double(ProcessInfo.processInfo.environment["KEYW"] ?? "") ?? 1
             let maxCount = Int(ProcessInfo.processInfo.environment["MAXN"] ?? "") ?? Int.max
-            var times: [Double] = []
+            var took: [Double] = []
             for row in text.split(separator: "\n") {
                 let f = row.split(separator: "\t", omittingEmptySubsequences: false)
                 let w = Double(f[2])!, h = Double(f[3])!
                 var word = String(f[1]); if word == "i" { word = "I" }
                 if word == "i'm" { word = "I'm" }
+                if Double(f[4])! >= 100_000 { continue }  // The site marked the swipe invalid.
+                var times: [Double] = []
                 let path = f[5].split(separator: " ").map { pair -> CGPoint in
-                    let c = pair.split(separator: ","); return CGPoint(x: Double(c[0])! * w, y: Double(c[1])! * h) }
+                    let c = pair.split(separator: ",")
+                    if c.count > 2 { times.append(Double(c[2])! / 1000) }
+                    return CGPoint(x: Double(c[0])! * w, y: Double(c[1])! * h) }
                 var centers: [Character: CGPoint] = [:]
                 for k in layout.keys { centers[k.letter.first!] = CGPoint(x: k.cx * w, y: k.cy * h) }
                 n += 1; if n > maxCount { break }
@@ -317,9 +383,10 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
                     let sentence = f[6].split(separator: " ")
                     if place <= sentence.count { previousWord = String(sentence[place - 1]) }
                 }
-                let found = d.candidates(for: path, letterCenters: centers, keyWidth: 0.1 * w * keyWidthScale, limit: 3,
+                let found = d.candidates(for: path, times: times.count == path.count ? times : nil,
+                                         letterCenters: centers, keyWidth: 0.1 * w * keyWidthScale, limit: 3,
                                          previousWord: previousWord).map(\.word)
-                times.append(Date().timeIntervalSince(start))
+                took.append(Date().timeIntervalSince(start))
                 // The dataset's sentences have no apostrophes, so "dont" counts as a hit for "don't".
                 func plain(_ w: String) -> String { w.lowercased().filter { $0 != "'" } }
                 let hit1 = found.first.map { plain($0) == plain(word) } ?? false
@@ -329,7 +396,7 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
                 if misses.count < 60, isKnown(word), !hit3 { misses.append("\(word)->\(found.first ?? "-")") }
             }
             let total = Double(min(n, maxCount)), inVocab = total - Double(missing)
-            print(String(format: "REAL %@ %@ n %d missing %.3f all %.3f/%.3f invocab %.3f/%.3f ms avg %.2f worst %.1f", part, spec, Int(total), Double(missing) / total, Double(all1) / total, Double(all3) / total, Double(in1) / inVocab, Double(in3) / inVocab, times.reduce(0, +) / Double(times.count) * 1000, (times.max() ?? 0) * 1000), misses.joined(separator: " "))
+            print(String(format: "REAL %@ %@ n %d missing %.3f all %.3f/%.3f invocab %.3f/%.3f ms avg %.2f worst %.1f", part, spec, Int(total), Double(missing) / total, Double(all1) / total, Double(all3) / total, Double(in1) / inVocab, Double(in3) / inVocab, took.reduce(0, +) / Double(took.count) * 1000, (took.max() ?? 0) * 1000), misses.joined(separator: " "))
             return
         }
         var line = ""
@@ -360,6 +427,17 @@ func measure(_ decoder: TemplateSwipeDecoder, _ setup: Setup, noise: Noise, seed
         let after = filtered.candidates(for: path, letterCenters: setup.centers, keyWidth: setup.keyWidth, limit: 3).map(\.word)
         #expect(before.contains("fuck"))
         #expect(!after.contains("fuck"), "\(after)")
+    }
+
+    @Test func ownWordsAreSuggestedEvenIfFiltered() throws {
+        let own = try TemplateSwipeDecoder.bundled(extraWords: ["Dick"])
+        #expect(!own.neverSuggest.contains("dick"))
+        #expect(own.neverSuggest.contains("shit"))
+        let setup = setups[0].1
+        var rng = SeededGenerator(seed: 7)
+        let path = setup.swipe("dick", noise: .none, rng: &rng)
+        let found = own.candidates(for: path, letterCenters: setup.centers, keyWidth: setup.keyWidth, limit: 3).map(\.word)
+        #expect(found.contains("Dick"), "\(found)")
     }
 
     @Test func bundledListIsLoadedAndKnown() {

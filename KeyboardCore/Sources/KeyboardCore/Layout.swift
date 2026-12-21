@@ -18,6 +18,8 @@ public enum LetterArrangement: String, Codable, Hashable, Sendable, CaseIterable
     case qwerty
     /// Six letters per row in alphabetical order, so each key is much wider.
     case wide
+    /// Keys chosen by the person: `TypingSettings.customLayouts`.
+    case custom
 }
 
 /// Groups a person can style in one step.

@@ -9,7 +9,8 @@ protocol TouchControllerDelegate: AnyObject {
     func touchAnnounce(_ key: PlacedKey)
     func touchCommit(_ key: PlacedKey)
     func touchRepeatDelete(_ tick: RepeatTick)
-    func touchSwipe(_ points: [CGPoint], finished: Bool)
+    /// `times` has one value per point, in seconds.
+    func touchSwipe(_ points: [CGPoint], times: [TimeInterval], finished: Bool)
     func touchSwipeCancelled()
     func touchCursorBegan()
     func touchCursorMoved(by offset: Int)
@@ -41,6 +42,7 @@ final class TouchController {
         var key: PlacedKey?
         var location: CGPoint
         var points: [CGPoint]
+        var times: [TimeInterval]
         var visitedLetters: Set<String> = []
         var didRepeat = false
         var keepsPressed = false
@@ -49,12 +51,13 @@ final class TouchController {
         let hold = HoldTimer()
         let repeater = DeleteRepeater()
 
-        init(start: CGPoint, key: PlacedKey) {
+        init(start: CGPoint, key: PlacedKey, time: TimeInterval) {
             self.start = start
             startKey = key
             self.key = key
             location = start
             points = [start]
+            times = [time]
         }
     }
 
@@ -69,17 +72,27 @@ final class TouchController {
     private var deduper = CommitDeduper()
     private var sessions: [ObjectIdentifier: Session] = [:]
     private var order: [ObjectIdentifier] = []
+    /// Set when a second finger lands, so a Zoom gesture or a resting hand types nothing. Cleared once
+    /// every finger has lifted.
+    private var ignoringFingers = false
 
     private var geometry: KeyboardGeometry { geometryProvider() }
 
     // MARK: Events
 
     func began(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        if policy.ignoresMultipleFingers, ignoringFingers || Self.fingersDown(event, fallback: touches) > 1 {
+            if !ignoringFingers {
+                cancelAll()
+                ignoringFingers = true
+            }
+            return
+        }
         for touch in touches {
             let point = touch.location(in: view)
             guard let key = geometry.key(at: point) else { continue }
             commitOthers()
-            let session = Session(start: point, key: key)
+            let session = Session(start: point, key: key, time: touch.timestamp)
             let id = ObjectIdentifier(touch)
             sessions[id] = session
             order.append(id)
@@ -103,6 +116,7 @@ final class TouchController {
     }
 
     func moved(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        guard !ignoringFingers else { return }
         for touch in touches {
             guard let session = sessions[ObjectIdentifier(touch)] else { continue }
             let point = touch.location(in: view)
@@ -111,7 +125,7 @@ final class TouchController {
             case .pending:
                 if policy.allowsSwipe, TouchRules.isLetter(session.startKey.key),
                    TouchRules.movedFar(from: session.start, to: point, keyWidth: geometry.letterKeyWidth) {
-                    beginSwipe(session, at: point)
+                    beginSwipe(session, at: point, time: touch.timestamp)
                 } else {
                     updateKey(session, at: point, announce: false)
                 }
@@ -119,12 +133,15 @@ final class TouchController {
                 updateKey(session, at: point, announce: true)
             case .swiping:
                 // iOS samples touches faster than it reports them. The extra points give a truer path.
-                let samples = event?.coalescedTouches(for: touch)?.map { $0.location(in: view) } ?? []
-                session.points.append(contentsOf: samples.isEmpty ? [point] : samples)
+                let samples = event?.coalescedTouches(for: touch) ?? []
+                for sample in samples.isEmpty ? [touch] : samples {
+                    session.points.append(sample.location(in: view))
+                    session.times.append(sample.timestamp)
+                }
                 if let key = geometry.key(at: point), TouchRules.isLetter(key.key) {
                     session.visitedLetters.insert(key.key.id)
                 }
-                delegate?.touchSwipe(session.points, finished: false)
+                delegate?.touchSwipe(session.points, times: session.times, finished: false)
             case .cursor:
                 let step = TouchRules.cursorStepWidth(keyWidth: geometry.letterKeyWidth)
                 let steps = Int((point.x - session.cursorAnchor) / step)
@@ -144,6 +161,7 @@ final class TouchController {
     }
 
     func ended(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        if ignoringFingers { return releaseIgnoredFingers(event) }
         for touch in touches {
             let id = ObjectIdentifier(touch)
             guard let session = sessions[id] else { continue }
@@ -155,11 +173,12 @@ final class TouchController {
                 if !session.didRepeat, let key = geometry.key(at: point) { commit(key, from: .touch) }
             case .swiping:
                 session.points.append(point)
+                session.times.append(touch.timestamp)
                 if TouchRules.isTapLike(visitedLetterKeys: session.visitedLetters.count) {
                     delegate?.touchSwipeCancelled()
                     if let key = geometry.key(at: point) { commit(key, from: .touch) }
                 } else {
-                    delegate?.touchSwipe(session.points, finished: true)
+                    delegate?.touchSwipe(session.points, times: session.times, finished: true)
                 }
             case .choosing:
                 delegate?.touchChoiceLifted(at: point)
@@ -173,6 +192,7 @@ final class TouchController {
     }
 
     func cancelled(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
+        if ignoringFingers { return releaseIgnoredFingers(event) }
         for touch in touches {
             let id = ObjectIdentifier(touch)
             guard let session = sessions[id] else { continue }
@@ -180,6 +200,16 @@ final class TouchController {
             remove(id)
         }
         publishPressed()
+    }
+
+    /// Fingers still on the glass. The event knows every touch, including ones off the keys.
+    private static func fingersDown(_ event: UIEvent?, fallback: Set<UITouch>) -> Int {
+        guard let all = event?.allTouches else { return fallback.count }
+        return all.filter { $0.phase != .ended && $0.phase != .cancelled }.count
+    }
+
+    private func releaseIgnoredFingers(_ event: UIEvent?) {
+        if Self.fingersDown(event, fallback: []) == 0 { ignoringFingers = false }
     }
 
     /// For when the keyboard disappears or the page changes.
@@ -236,15 +266,16 @@ final class TouchController {
         }
     }
 
-    private func beginSwipe(_ session: Session, at point: CGPoint) {
+    private func beginSwipe(_ session: Session, at point: CGPoint, time: TimeInterval) {
         stop(session)
         session.mode = .swiping
         session.key = nil
         session.points.append(point)
+        session.times.append(time)
         if let key = geometry.key(at: point), TouchRules.isLetter(key.key) {
             session.visitedLetters.insert(key.key.id)
         }
-        delegate?.touchSwipe(session.points, finished: false)
+        delegate?.touchSwipe(session.points, times: session.times, finished: false)
     }
 
     private func updateKey(_ session: Session, at point: CGPoint, announce: Bool) {

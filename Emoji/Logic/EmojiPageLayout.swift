@@ -20,23 +20,32 @@ struct EmojiPageLayout: Equatable {
 
     static let gap: CGFloat = 4
 
-    static func make(page: CGSize, frames: PageKeyFrames?, showsGlobe: Bool) -> EmojiPageLayout {
+    /// - Parameter barHeight: the height of the bottom row in points, or 0 for the letters page's own bottom row.
+    static func make(page: CGSize, frames: PageKeyFrames?, showsGlobe: Bool, barHeight: CGFloat = 0) -> EmojiPageLayout {
         var layout = EmojiPageLayout()
         guard page.width > 0, page.height > 0, let frames else {
             layout.grid = CGRect(origin: .zero, size: page)
             return layout
         }
         let gap = Self.gap
-        let rowTop = min(frames.bottomRow.minY, page.height)
+        // A chosen height keeps the bottom edge and grows or shrinks upwards. Never more than half the page.
+        func sized(_ rect: CGRect) -> CGRect {
+            guard barHeight > 0 else { return rect }
+            let height = min(max(barHeight, 44), page.height / 2)
+            return CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height)
+        }
+        let back = sized(frames.back)
+        let returnKey = sized(frames.returnKey)
+        let rowTop = min(barHeight > 0 ? back.minY : frames.bottomRow.minY, page.height)
         layout.grid = CGRect(x: 0, y: 0, width: page.width, height: max(rowTop, 0))
-        layout.search = frames.back
-        layout.delete = frames.returnKey
+        layout.search = back
+        layout.delete = returnKey
         // The globe keeps the place it has on the letters page, right after the first key.
-        layout.globe = frames.nextKeyboard ?? CGRect(x: frames.back.maxX + frames.spacing, y: frames.back.minY,
-                                                    width: frames.back.width, height: frames.back.height)
-        let start = (showsGlobe ? layout.globe.maxX : frames.back.maxX) + gap
-        let end = frames.returnKey.minX - gap
-        layout.categories = CGRect(x: start, y: frames.back.minY, width: max(end - start, 0), height: frames.back.height)
+        layout.globe = frames.nextKeyboard.map(sized)
+            ?? CGRect(x: back.maxX + frames.spacing, y: back.minY, width: back.width, height: back.height)
+        let start = (showsGlobe ? layout.globe.maxX : back.maxX) + gap
+        let end = returnKey.minX - gap
+        layout.categories = CGRect(x: start, y: back.minY, width: max(end - start, 0), height: back.height)
         return layout
     }
 
@@ -98,7 +107,7 @@ struct EmojiSearchLayout: Equatable {
     static func make(page: CGSize, frames: PageKeyFrames?) -> EmojiSearchLayout {
         var layout = EmojiSearchLayout()
         guard page.width > 0, page.height > 0, let frames,
-              let q = frames.all["q"] else { return layout }
+              let q = frames.all["q"] ?? frames.topKey else { return layout }
         let gap = Self.gap
         let topHeight = max(q.minY - frames.spacing / 2 - gap / 2, 0)
         layout.top = CGRect(x: 0, y: 0, width: page.width, height: topHeight)

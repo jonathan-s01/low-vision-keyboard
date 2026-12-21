@@ -26,6 +26,8 @@ targets:
         excludes: [PrivacyInfo.xcprivacy]
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # Shared with the keyboard so swipe practice sizes its keys the same way.
+      - path: Shared/Logic/SizingRules.swift
     dependencies:
       - target: Keyboard
       - target: Emoji
@@ -42,6 +44,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        NSContactsUsageDescription: Reads the names in your contacts, only when you ask, so swipe typing and autocorrect know them. Only the names are kept, on this device.
         UISupportedInterfaceOrientations: &orientations
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

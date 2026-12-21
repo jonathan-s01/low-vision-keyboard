@@ -56,7 +56,6 @@ final class EmojiHeader: UICollectionReusableView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         addSubview(label)
-        label.font = .systemFont(ofSize: 22, weight: .bold)
         isAccessibilityElement = true
         accessibilityTraits = .header
     }
@@ -64,9 +63,15 @@ final class EmojiHeader: UICollectionReusableView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(title: String, color: UIColor) {
+    /// The heading's own style: text colour, weight and size, and a fill, border and corners if a theme sets them.
+    func configure(title: String, style: ResolvedKeyStyle) {
         label.text = title
-        label.textColor = color
+        label.textColor = UIColor(style.text)
+        label.font = .systemFont(ofSize: 22 * style.fontScale, weight: style.fontWeight.uiWeight)
+        backgroundColor = UIColor(style.background)
+        layer.cornerRadius = style.cornerRadius
+        layer.borderWidth = style.borderWidth
+        layer.borderColor = UIColor(style.border).cgColor
     }
 
     override var accessibilityLabel: String? {

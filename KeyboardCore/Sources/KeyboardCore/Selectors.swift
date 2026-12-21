@@ -6,6 +6,11 @@ private func isOdd(_ index: Int) -> Bool { index & 1 == 1 }
 extension KeySelector {
     /// Positions count from 0, so `odd: false` matches the first row or column.
     public func matches(_ key: Key, at position: KeyPosition) -> Bool {
+        // The emoji keyboard's parts are reached only by name, never by row, column, group or "all".
+        if EmojiPart(keyID: key.id) != nil {
+            if case .keys(let ids) = self { return ids.contains(key.id) }
+            return false
+        }
         switch self {
         case .all:
             return true

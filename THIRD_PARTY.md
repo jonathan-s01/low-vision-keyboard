@@ -15,6 +15,7 @@ The script keeps lowercase a-z words, removes some junk entries, adds common con
 counts chosen by hand, keeps the 50,000 most frequent and stores the log of each count. Swear
 words stay in the list, so autocorrect leaves them alone when typed, but they are never suggested
 (see the word filter below). Because the source is web text, it has some odd entries, like "jan" and "dec".
+`scripts/fix_web_counts.py` then lowers the counts of words that web pages overuse.
 
 ## Word filter (KeyboardCore/Sources/KeyboardCore/Resources/blocked.txt)
 

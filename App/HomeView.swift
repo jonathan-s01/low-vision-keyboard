@@ -10,15 +10,32 @@ struct HomeView: View {
         NavigationStack(path: $navigator.path) {
             List {
                 NoticesSection()
-                Section {
+                Section("Look") {
                     row(.themes, "paintpalette", "Themes", "In use: \(model.settings.activeTheme.name)")
-                    row(.typing, "keyboard", "Typing", "Swipe typing, height, capitals and delete")
-                    row(.speech, "speaker.wave.2", "Speech", "What the keyboard says, and how")
+                    row(.sizeAndLayout, "arrow.up.left.and.arrow.down.right", "Size and layout",
+                        "Letter layout, height, bubble and number row")
+                }
+                Section("Typing") {
+                    row(.swipeTyping, "scribble.variable", "Swipe typing",
+                        model.settings.typing.allowsSwipe ? "On" : "Off")
+                    row(.touchAndHold, "hand.tap", "Touch and hold", "Touch, delete, More and 123 keys")
+                    row(.spelling, "textformat.abc", "Spelling and capitals", "Autocorrect, my words, contact names and typo fixes")
+                    row(.savedText, "text.quote", "Saved text", savedSummary)
+                }
+                Section("Sound and speech") {
+                    row(.whatItSays, "text.bubble", "What it says", "Which letters, words and keys are said")
+                    row(.voice, "waveform", "Voice", "Voice, speed and volume")
+                    row(.voiceOver, "accessibility", "VoiceOver", "Direct touch and speaking")
+                    row(.soundsAndVibration, "speaker.wave.2", "Sounds and vibration", "Key clicks and buzzes")
+                }
+                Section("Emoji") {
                     row(.favouriteEmoji, "face.smiling", "Favourite emoji",
                         "\(model.settings.favoriteEmoji.emoji.count) of \(FavoriteEmoji.capacity) chosen")
-                    row(.savedText, "text.quote", "Saved text", savedSummary)
-                    row(.tryIt, "pencil.line", "Try it", "Type in a few kinds of field")
+                    row(.emojiKeyboard, "keyboard", "Emoji keyboard", "Emoji size and keyboard height")
+                }
+                Section("Help") {
                     row(.setup, "gearshape", "Setup", "Turn the keyboard on")
+                    row(.tryIt, "pencil.line", "Try it", "Type in a few kinds of field")
                     row(.backup, "externaldrive", "Backup and restore", "Save or restore all your settings")
                     row(.about, "info.circle", "About", "Privacy and credits")
                 }

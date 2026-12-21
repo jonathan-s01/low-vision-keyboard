@@ -74,16 +74,22 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public enum LabelCase: String, Codable, Hashable, Sendable { case alwaysCapitals, followsShift }
 
     public var arrangement = LetterArrangement.qwerty
+    /// The pages the Custom arrangement uses. Kept when another arrangement is chosen.
+    public var customLayouts = CustomLayouts()
     public var labelCase = LabelCase.alwaysCapitals
     public var typesOnTouch = false
     public var swipeTyping = true
     public var swipeTrailWidth = 8.0
     /// How long a finger rests before sliding finds keys instead of swiping a word.
     public var restDelay = 0.35
+    /// Where this person's swipes land, found by Swipe practice. Taken off a swipe before it is decoded.
+    public var swipeOffset = SwipeOffset.zero
     public var deleteRemovesSwipedWord = true
     public var automaticCapitals = true
     public var doubleSpacePeriod = true
     public var autocorrect = true
+    /// Use the person's own list of typo fixes. Only does anything when that list has pairs in it.
+    public var personalCorrections = true
     public var showsNumberRow = false
     public var showsPreviewStrip = true
     /// A large copy of the pressed key, drawn above the finger.
@@ -91,6 +97,9 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     /// With VoiceOver on, hands touches straight to the keys so typing and swiping work as with
     /// VoiceOver off. The keyboard's own speech then says the keys.
     public var directTouchWithVoiceOver = false
+    /// When a second finger touches the keys, nothing types until every finger lifts, so Zoom gestures
+    /// and a resting hand don't press keys. Off lets two thumbs overlap while typing fast.
+    public var ignoresMultipleFingers = true
     /// Share of the screen's height, from 0.25 to 0.5.
     public var heightFraction = 0.4
     /// The emoji keyboard's own height, as a share of the screen's height, from 0.25 to 0.6.
@@ -99,6 +108,10 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var emojiSize = 44.0
     /// Emoji size in the search results, smaller so more of them show above the search keys.
     public var emojiSearchSize = 32.0
+    /// Height of the emoji keyboard's bottom row (search, globe, categories, delete) in points. 0 follows the
+    /// letters keyboard's bottom row, which is how it always was. Otherwise from 44 to 120.
+    public var emojiCategoryBarHeight = 0.0
+    public static let emojiCategoryBarHeightRange = 44.0...120.0
     public var deleteRepeatDelay = 0.5
     public var deleteRepeatInterval = 0.12
     /// How long delete is held, counted from the first touch, before it deletes a word at a time.
@@ -113,6 +126,11 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public init() {}
 
     /// Typing on touch leaves no time to tell a tap from a swipe.
+    /// The layout of a page for the chosen arrangement.
+    public func layout(for page: KeyboardPage) -> KeyboardLayout? {
+        KeyboardLayout.layout(for: page, arrangement: arrangement, custom: customLayouts)
+    }
+
     public var allowsSwipe: Bool { swipeTyping && !typesOnTouch }
 }
 

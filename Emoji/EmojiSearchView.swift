@@ -142,7 +142,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: EmojiCell.identifier, for: indexPath)
         if let cell = cell as? EmojiCell {
-            cell.configure(found[indexPath.item], size: emojiSize, style: theme.base,
+            cell.configure(found[indexPath.item], size: emojiSize, style: theme.style(forEmojiPart: .cell),
                            background: theme.keyboardBackground)
         }
         return cell
@@ -197,7 +197,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
         refreshResults()
     }
 
-    func touchSwipe(_ points: [CGPoint], finished: Bool) {}
+    func touchSwipe(_ points: [CGPoint], times: [TimeInterval], finished: Bool) {}
     func touchSwipeCancelled() {}
     func touchCursorBegan() {}
     func touchCursorMoved(by offset: Int) {}

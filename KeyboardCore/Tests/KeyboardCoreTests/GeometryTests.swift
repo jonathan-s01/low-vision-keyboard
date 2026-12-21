@@ -164,8 +164,12 @@ struct PageAlignmentTests {
             let q = frame(letters, "q").width
             for page in [KeyboardLayout.numbers, .symbols] {
                 let geometry = KeyboardGeometry.page(page, letters: .letters, size: size, spacing: 4, showsNumberRow: number)
+                let symbolRow = page.rows.count - 2
                 for placed in geometry.keys where placed.key.category == .punctuation || placed.key.category == .number {
-                    #expect(abs(placed.frame.width - q) < 0.001, "\(placed.key.id) on \(page.page)")
+                    // The numbers page's last symbol row has six keys sharing seven letter widths.
+                    let wide = page.page == .numbers && placed.position.row == symbolRow
+                    let expected = wide ? (q + 4) * 7 / 6 - 4 : q
+                    #expect(abs(placed.frame.width - expected) < 0.001, "\(placed.key.id) on \(page.page)")
                 }
                 // The #+= or 123 key sits where shift is.
                 let switchID = page.page == .numbers ? "page.symbols" : "page.numbers"
@@ -203,17 +207,21 @@ struct PageAlignmentTests {
         func ids(_ layout: KeyboardLayout, row: Int) -> String { layout.rows[row].map(\.id).joined(separator: " ") }
         #expect(ids(.numbers, row: 0) == "1 2 3 4 5 6 7 8 9 0")
         #expect(ids(.numbers, row: 2) == "- / : ; ( ) $ & @ \"")
-        #expect(ids(.numbers, row: 3) == "page.symbols . , ? ! ' … _ backspace")
+        #expect(ids(.numbers, row: 3) == "page.symbols . , ? ! ' _ backspace")
         #expect(ids(.symbols, row: 0) == "[ ] { } # % ^ * + =")
         #expect(ids(.symbols, row: 1) == "_ \\ | ~ < > € £ ¥ •")
         #expect(ids(.symbols, row: 2) == "page.numbers \" . , ? ! ' … backspace")
         for layout in [KeyboardLayout.numbers, .symbols] {
             for row in layout.rows {
-                #expect(row.reduce(0) { $0 + $1.width } == 10)
+                #expect(abs(row.reduce(0) { $0 + $1.width } - 10) < 1e-9)
             }
-            for key in layout.rows.dropLast().flatMap({ $0 }) where key.category != .action {
+            let rows = layout.page == .numbers ? Array(layout.rows.dropLast(2)) : Array(layout.rows.dropLast())
+            for key in rows.flatMap({ $0 }) where key.category != .action {
                 #expect(key.width == 1)
             }
+        }
+        for key in KeyboardLayout.numbers.rows[3] where key.category != .action {
+            #expect(key.width == 7.0 / 6)
         }
     }
 

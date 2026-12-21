@@ -17,14 +17,14 @@ extension KeyboardLayout {
         bottomRow(switchTo: .numbers, label: "123", spoken: "numbers"),
     ])
 
-    /// Apple's numbers page, with a row of common symbols under the digits and the bottom symbol row
-    /// padded to ten key widths, so every key is as wide as a letter key. No symbol appears twice.
+    /// Apple's numbers page, with a row of common symbols under the digits. The bottom symbol row has
+    /// six keys, so each is wider than a letter key and easier to hit. The ellipsis is on the symbols page.
     public static let numbers = KeyboardLayout(page: .numbers, rows: [
         "1234567890".map(symbol),
         "#%*+=~<>€£".map(symbol),
         "-/:;()$&@\"".map(symbol),
         [pageKey(.symbols, label: "#+=", spoken: "more symbols", width: 1.5)]
-            + ".,?!'…_".map(symbol) + [backspace],
+            + ".,?!'_".map(lastRowSymbol) + [backspace],
         bottomRow(switchTo: .letters, label: "ABC", spoken: "letters"),
     ])
 
@@ -42,6 +42,14 @@ extension KeyboardLayout {
         letterRowHeight * 2 / 3 >= smallestNumbersKeyHeight ? numbers : numbersCompact
     }
 
+    /// The same for any arrangement. The custom numbers page is used as it is, however short the
+    /// keyboard: dropping a row would drop keys the person chose, and they can see and fix the page.
+    public static func numbersLayout(letterRowHeight: Double, arrangement: LetterArrangement,
+                                     custom: CustomLayouts) -> KeyboardLayout {
+        arrangement == .custom ? custom.layout(for: .numbers) ?? numbers
+            : numbersLayout(letterRowHeight: letterRowHeight)
+    }
+
     public static let symbols = KeyboardLayout(page: .symbols, rows: [
         "[]{}#%^*+=".map(symbol),
         "_\\|~<>€£¥•".map(symbol),
@@ -52,8 +60,10 @@ extension KeyboardLayout {
 
     /// The saved text and tools pages (and the old in-keyboard emoji page) draw their own grids, so they have no layout here.
     public static func layout(for page: KeyboardPage,
-                              arrangement: LetterArrangement = .qwerty) -> KeyboardLayout? {
-        switch page {
+                              arrangement: LetterArrangement = .qwerty,
+                              custom: CustomLayouts = CustomLayouts()) -> KeyboardLayout? {
+        if arrangement == .custom, let chosen = custom.layout(for: page) { return chosen }
+        return switch page {
         case .letters: arrangement == .wide ? wideLetters : letters
         case .numbers: numbers
         case .symbols: symbols
@@ -72,11 +82,20 @@ extension KeyboardLayout {
                    category: "aeiou".contains(character) ? .vowel : .consonant)
     }
 
+    /// The numbers page's last symbol row has six keys sharing the room of seven.
+    private static func lastRowSymbol(_ character: Character) -> Key {
+        symbol(character, width: 7.0 / 6)
+    }
+
     private static func symbol(_ character: Character) -> Key {
+        symbol(character, width: 1)
+    }
+
+    private static func symbol(_ character: Character, width: Double) -> Key {
         let text = String(character)
         return Key(id: text, label: text, spokenName: CharacterNames.spokenName(for: text),
                    action: .character(text),
-                   category: character.isNumber ? .number : .punctuation)
+                   category: character.isNumber ? .number : .punctuation, width: width)
     }
 
     private static func pageKey(_ page: KeyboardPage, label: String, spoken: String,

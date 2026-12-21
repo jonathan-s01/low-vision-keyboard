@@ -50,6 +50,13 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     private var theme = Theme.starters[0]
     private var emojiSize: CGFloat = 44
     private var overlayItem: EmojiItem?
+    private var categoryButtons: [KeyButton] = []
+    private var selectedSection = 0
+    private var suppressSelectionTracking = false
+    /// The bottom row's height in points. 0 follows the letters keyboard's bottom row.
+    var barHeight: CGFloat = 0 {
+        didSet { if oldValue != barHeight { setNeedsLayout() } }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -84,10 +91,9 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         self.theme = theme
         self.emojiSize = max(CGFloat(emojiSize), 20)
         policy = TouchPolicy(typing)
-        let style = theme.style(forKeyID: "backspace")
-        deleteButton.apply(style, over: theme.keyboardBackground)
+        deleteButton.apply(theme.style(forKeyID: "backspace"), over: theme.keyboardBackground)
         globeButton.apply(theme.style(forKeyID: "nextKeyboard"), over: theme.keyboardBackground)
-        searchButton.apply(style, over: theme.keyboardBackground)
+        searchButton.apply(theme.style(forEmojiPart: .search), over: theme.keyboardBackground)
         overlay.hide()
         search.configure(sections: sections, theme: theme, emojiSize: searchSize, typing: typing)
         reloadSections()
@@ -102,6 +108,15 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     }
 
     static let recentsTitle = "Recent"
+
+    /// Which themable part a section's cells are.
+    static func part(forSectionTitled title: String) -> EmojiPart {
+        switch title {
+        case EmojiRules.favouritesTitle: .favourite
+        case recentsTitle: .recent
+        default: .cell
+        }
+    }
 
     /// Builds the grid's sections and tells UIKit. Every section header is registered under its own
     /// reuse identifier, so a header view is never recycled for another section and can't show or
@@ -136,16 +151,50 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
     // MARK: Category bar and recents
 
     private func rebuildCategoryBar() {
-        let style = theme.style(forKeyID: "backspace")
         var buttons: [KeyButton] = []
         for (index, section) in sections.enumerated() {
             let button = KeyButton(title: section.icon, spoken: section.title)
             button.accessibilityHint = "Jumps to this category"
-            button.apply(style, over: theme.keyboardBackground)
             button.addAction(UIAction { [weak self] _ in self?.jump(to: index) }, for: .touchUpInside)
             buttons.append(button)
         }
+        categoryButtons = buttons
+        selectedSection = min(selectedSection, max(sections.count - 1, 0))
+        styleCategoryButtons()
+        let bar = theme.style(forEmojiPart: .categoryBar)
+        categoryBar.backgroundColor = UIColor(bar.background)
+        categoryBar.layer.cornerRadius = bar.cornerRadius
+        categoryBar.layer.borderWidth = bar.borderWidth
+        categoryBar.layer.borderColor = UIColor(bar.border).cgColor
         categoryBar.setButtons(buttons)
+    }
+
+    /// The category on screen gets the selected style, which looks like the others until a theme sets it.
+    private func styleCategoryButtons() {
+        for (index, button) in categoryButtons.enumerated() {
+            let selected = index == selectedSection
+            button.apply(theme.style(forEmojiPart: selected ? .categorySelected : .category), over: theme.keyboardBackground)
+            button.accessibilityTraits = selected ? [.keyboardKey, .selected] : .keyboardKey
+        }
+    }
+
+    /// The last section whose heading has reached the top of the grid.
+    private func updateSelectedSection() {
+        guard !suppressSelectionTracking, !sections.isEmpty else { return }
+        let top = collection.contentOffset.y + 1
+        var current = 0
+        for index in sections.indices {
+            let frame = collection.layoutAttributesForSupplementaryElement(
+                ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: index))?.frame
+            if let frame, frame.minY <= top { current = index }
+        }
+        guard current != selectedSection else { return }
+        selectedSection = current
+        styleCategoryButtons()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if scrollView === collection { updateSelectedSection() }
     }
 
     private func jump(to section: Int) {
@@ -155,7 +204,11 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         let top = collection.layoutAttributesForSupplementaryElement(
             ofKind: UICollectionView.elementKindSectionHeader, at: path)?.frame.minY ?? 0
         let maxOffset = max(collection.contentSize.height - collection.bounds.height, 0)
+        suppressSelectionTracking = true
         collection.setContentOffset(CGPoint(x: 0, y: min(top, maxOffset)), animated: false)
+        suppressSelectionTracking = false
+        selectedSection = section
+        styleCategoryButtons()
         // No accessibility notification: VoiceOver's focus is on the category button the person just
         // pressed, and that is where it should stay. A notification here moved it, and the headings
         // were then read from stale views.
@@ -187,7 +240,7 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         super.layoutSubviews()
         overlay.frame = bounds
         search.frame = bounds
-        let layout = EmojiPageLayout.make(page: bounds.size, frames: keyFrames, showsGlobe: showsGlobe)
+        let layout = EmojiPageLayout.make(page: bounds.size, frames: keyFrames, showsGlobe: showsGlobe, barHeight: barHeight)
         collection.frame = layout.grid
         deleteButton.frame = layout.delete
         deleteButton.fontSize = max(min(layout.delete.height * 0.62, layout.delete.width * 0.85), 18)
@@ -212,7 +265,8 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: EmojiCell.identifier, for: indexPath)
         if let cell = cell as? EmojiCell {
             cell.configure(sections[indexPath.section].items[indexPath.item], size: emojiSize,
-                           style: theme.base, background: theme.keyboardBackground)
+                           style: theme.style(forEmojiPart: Self.part(forSectionTitled: sections[indexPath.section].title)),
+                           background: theme.keyboardBackground)
         }
         return cell
     }
@@ -222,7 +276,7 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
         let view = collectionView.dequeueReusableSupplementaryView(
             ofKind: kind, withReuseIdentifier: EmojiHeader.identifier(for: indexPath.section), for: indexPath)
         if let header = view as? EmojiHeader {
-            header.configure(title: sections[indexPath.section].title, color: UIColor(theme.base.text))
+            header.configure(title: sections[indexPath.section].title, style: theme.style(forEmojiPart: .heading))
         }
         return view
     }
@@ -231,7 +285,7 @@ final class EmojiPageView: UIView, UICollectionViewDataSource, UICollectionViewD
                         forElementKind elementKind: String, at indexPath: IndexPath) {
         // Set again as the view appears, so what VoiceOver reads is always this section's title.
         guard let header = view as? EmojiHeader, sections.indices.contains(indexPath.section) else { return }
-        header.configure(title: sections[indexPath.section].title, color: UIColor(theme.base.text))
+        header.configure(title: sections[indexPath.section].title, style: theme.style(forEmojiPart: .heading))
     }
 
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout,

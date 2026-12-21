@@ -126,6 +126,7 @@ final class EmojiKeyboardViewController: UIInputViewController {
         feedback.vibrates = loaded.typing.haptics
         feedback.hasFullAccess = hasFullAccess
         page.showsGlobe = needsInputModeSwitchKey
+        page.barHeight = CGFloat(loaded.typing.emojiCategoryBarHeight)
         reloadPage()
         updateHeight()
     }
@@ -165,7 +166,7 @@ final class EmojiKeyboardViewController: UIInputViewController {
     }
 
     private var letterLayout: KeyboardLayout {
-        KeyboardLayout.layout(for: .letters, arrangement: settings.typing.arrangement) ?? .letters
+        settings.typing.layout(for: .letters) ?? .letters
     }
 
     /// The height of the room the main keyboard's letters page has, so the keys here line up with it.

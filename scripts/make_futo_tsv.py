@@ -4,7 +4,7 @@ Run: python3 -I scripts/make_futo_tsv.py INPUT.jsonl TUNE.tsv HELD.tsv
 
 Sessions are split whole (never one session in both files) and balanced by size, so the held-out
 file measures swipes from people the tuning never saw. Columns:
-session-tail, word, canvas width, canvas height, distance, path, sentence, word index in sentence.
+session-tail, word, canvas width, canvas height, distance, path (x,y,milliseconds), sentence, word index in sentence.
 """
 import json
 import re
@@ -20,7 +20,7 @@ with open(src, "rb") as f:
         if len(pts) < 3 or not re.fullmatch(r"[a-z']+", w):
             continue
         rows.append((r["session"], w, r["canvas_width"], r["canvas_height"], r["distance"],
-                     " ".join(f"{p['x']:.5f},{p['y']:.5f}" for p in pts),
+                     " ".join(f"{p['x']:.5f},{p['y']:.5f},{p['t'] - pts[0]['t']}" for p in pts),
                      r["sentence"].replace("\t", " "), r["word_idx"]))
 sizes = {}
 for r in rows:

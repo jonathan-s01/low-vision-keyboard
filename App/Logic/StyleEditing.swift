@@ -83,6 +83,7 @@ enum StyleEditing {
     /// Keys on every page whose text is under the goal.
     static func issues(in theme: Theme, context: KeyContext) -> [KeyIssue] {
         KeyCatalog.all(context: context).compactMap { entry in
+            guard !KeyCatalog.noContrastCheck.contains(entry.key.id) else { return nil }
             let ratio = ratio(of: entry, in: theme)
             return ratio < ContrastWords.goal ? KeyIssue(entry: entry, ratio: ratio) : nil
         }
@@ -110,6 +111,7 @@ enum StyleEditing {
     /// Keys whose fill and border are both too close to the keyboard background to find easily.
     static func findabilityIssues(in theme: Theme, context: KeyContext, minimum: Double = 3) -> [KeyIssue] {
         KeyCatalog.all(context: context).compactMap { entry in
+            guard !KeyCatalog.noFindabilityCheck.contains(entry.key.id) else { return nil }
             let style = theme.style(for: entry.key, at: entry.position)
             let fillRatio = style.background.composited(over: theme.keyboardBackground)
                 .contrastRatio(with: theme.keyboardBackground)

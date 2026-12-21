@@ -200,7 +200,8 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
     }
 
     public func style(for key: Key, at position: KeyPosition) -> ResolvedKeyStyle {
-        rules.reduce(base) { style, rule in
+        if let part = EmojiPart(keyID: key.id) { return style(forEmojiPart: part) }
+        return rules.reduce(base) { style, rule in
             rule.selector.matches(key, at: position) ? style.applying(rule.style) : style
         }
     }

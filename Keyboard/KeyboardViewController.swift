@@ -32,6 +32,8 @@ private final class FillView: UIView {
 
 final class KeyboardViewController: UIInputViewController, TouchControllerDelegate {
     private var settings = KeyboardSettings()
+    /// The person's own typo fixes, read from the shared container each time settings are applied.
+    private var personalCorrections: PersonalCorrections?
     private var theme = Theme.starters[0]
     private var lexiconRequested = false
     private var themeOverride: (active: UUID?, dark: UUID?) = (nil, nil)
@@ -179,6 +181,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         text.onChange = { [weak self] in self?.refreshState() }
         text.onNextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
         text.correctorProvider = { [weak self] in self?.words.readyCorrector() }
+        text.personalProvider = { [weak self] in self?.personalCorrections }
         text.neighborsProvider = { [weak self] in self?.neighbors() ?? [:] }
         touches.delegate = self
         touches.geometryProvider = { [weak self] in
@@ -242,6 +245,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         keyGrid.labelCase = typing.labelCase
         touches.policy = TouchPolicy(typing)
         text.settings = settings
+        words.setExtraWords(CustomWordsStore.shared()?.load().all ?? [])
+        personalCorrections = typing.autocorrect && typing.personalCorrections
+            ? PersonalCorrectionsStore.shared()?.load() : nil
         speech.settings = settings.speech
         speech.directTouch = typing.directTouchWithVoiceOver
         surface.setDirectTouch(typing.directTouchWithVoiceOver)
@@ -266,7 +272,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     }
 
     private var letterLayout: KeyboardLayout {
-        KeyboardLayout.layout(for: .letters, arrangement: settings.typing.arrangement) ?? .letters
+        settings.typing.layout(for: .letters) ?? .letters
     }
 
     /// The More and saved text pages put delete, ABC and the globe where the letters page has
@@ -287,10 +293,14 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private var letterRowCount: Int { letterLayout.rows.count + (settings.typing.showsNumberRow ? 1 : 0) }
 
     private func pageLayout(_ page: KeyboardPage) -> KeyboardLayout? {
-        guard page == .numbers else { return KeyboardLayout.layout(for: page, arrangement: settings.typing.arrangement) }
+        guard page == .numbers else { return settings.typing.layout(for: page) }
         let rowHeight = content.lettersSize.height / Double(max(letterRowCount, 1))
         // Before the first layout there is no height yet, so the full page is used.
-        return content.lettersSize.height > 0 ? KeyboardLayout.numbersLayout(letterRowHeight: rowHeight) : .numbers
+        guard content.lettersSize.height > 0 else {
+            return settings.typing.arrangement == .custom ? settings.typing.layout(for: .numbers) : .numbers
+        }
+        return KeyboardLayout.numbersLayout(letterRowHeight: rowHeight, arrangement: settings.typing.arrangement,
+                                            custom: settings.typing.customLayouts)
     }
 
     private func updateHeight() {
@@ -327,7 +337,9 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         if page != .tools { toolsPage.resetToTools() }
         // The strip belongs to the letters page. The other pages use its room.
         strip.isHidden = !settings.typing.showsPreviewStrip || layout == nil
-        keyGrid.hiddenKeyIDs = needsInputModeSwitchKey ? [] : ["nextKeyboard"]
+        // Hidden by action, so a custom copy of the globe key goes too.
+        keyGrid.hiddenKeyIDs = needsInputModeSwitchKey ? []
+            : Set(layout?.rows.joined().filter { $0.action == .nextKeyboard }.map(\.id) ?? [])
         for bar in [savedPage.bar, toolsPage.bar] { bar.showsNextKeyboard = needsInputModeSwitchKey }
         toolsPage.showsNextKeyboard = needsInputModeSwitchKey
         toolsPage.canPaste = hasFullAccess
@@ -457,7 +469,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private func neighbors() -> [Character: Set<Character>] {
         let size = keyGrid.bounds.size
         let typing = settings.typing
-        let key = [String(describing: size), typing.arrangement.rawValue, "\(theme.keySpacing)", "\(typing.showsNumberRow)",
+        let key = [String(describing: size), typing.arrangement.rawValue, String(letterLayout.hashValue), "\(theme.keySpacing)", "\(typing.showsNumberRow)",
                    "\(theme.numberRowGap)"]
         if let cachedNeighbors, cachedNeighbors.key == key { return cachedNeighbors.map }
         let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: theme.keySpacing,
@@ -528,7 +540,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         feedback.play(.end)
     }
 
-    func touchSwipe(_ points: [CGPoint], finished: Bool) {
+    func touchSwipe(_ points: [CGPoint], times: [TimeInterval], finished: Bool) {
         guard finished else {
             surface.showTrail(points, width: CGFloat(settings.typing.swipeTrailWidth),
                               color: UIColor(theme.base.text), edge: UIColor(theme.base.text.bestTextColor))
@@ -538,15 +550,21 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         guard points.count > 1 else { return }
         feedback.play(.letter)
         let previousWord = text.previousWordForSwipe()
+        let rejected = text.rejectedForSwipe()
         let slot = text.reserveSwipe()
         let geometry = keyGrid.geometry
         // The decoder compares the path with the key centres, so both must use the grid's space.
         // The surface and the grid share one frame today, and converting keeps it true if they stop.
-        let points = points.map { surface.convert($0, to: keyGrid) }
+        let converted = points.map { surface.convert($0, to: keyGrid) }
         // Key pitch (key plus gap) matches the distance between key centres the decoder was tuned on.
-        words.decode(path: points, letterCenters: geometry.letterCenters,
-                     keyWidth: Double(geometry.letterKeyWidth) + theme.keySpacing, limit: 4,
-                     previousWord: previousWord) { [weak self] candidates in
+        let keyWidth = Double(geometry.letterKeyWidth) + theme.keySpacing
+        // Swipe practice found where this person lands. Only the decoder sees the corrected path: taps
+        // and the trail stay where the finger was.
+        let points = settings.typing.swipeOffset.subtracted(from: converted, keyWidth: keyWidth,
+                                                            letterCenters: geometry.letterCenters)
+        words.decode(path: points, times: times, letterCenters: geometry.letterCenters,
+                     keyWidth: keyWidth, limit: 4,
+                     previousWord: previousWord, rejected: rejected) { [weak self] candidates in
             self?.text.completeSwipe(slot, candidates: candidates)
         }
     }

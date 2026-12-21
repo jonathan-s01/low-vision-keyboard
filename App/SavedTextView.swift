@@ -22,14 +22,21 @@ struct SavedTextView: View {
                 if items.isEmpty {
                     Text("Nothing saved yet.")
                 }
-                ForEach(items) { item in
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     NavigationLink(value: Destination.savedTextItem(item.id)) {
                         SavedTextRow(item: item)
+                    }
+                    .moveActions(name: item.name.isEmpty ? "Saved text" : item.name, index: index, count: items.count) {
+                        model.moveSavedText(from: $0, to: $1)
                     }
                 }
                 .onMove { model.moveSavedText(from: $0, to: $1) }
                 .onDelete { offsets in
                     for index in offsets { model.deleteSavedText(items[index].id) }
+                }
+            } footer: {
+                if !items.isEmpty {
+                    Text("Tap Edit to drag saved text into a new order or to delete it. With VoiceOver, use Move up and Move down in the actions menu.")
                 }
             }
             Section {
@@ -41,7 +48,7 @@ struct SavedTextView: View {
             }
         }
         .navigationTitle("Saved text")
-        .toolbar { if items.count > 1 { ReorderToggle() } }
+        .toolbar { if !items.isEmpty { EditButton() } }
     }
 }
 
@@ -118,7 +125,7 @@ struct SavedTextEditView: View {
                     Label("Delete", systemImage: "trash").frame(minHeight: 44)
                 }
             } footer: {
-                Text("To change the order, go back to the Saved text list and tap Reorder.")
+                Text("To change the order, go back to the Saved text list and tap Edit.")
             }
         }
         .navigationTitle(item.name.isEmpty ? "New saved text" : item.name)

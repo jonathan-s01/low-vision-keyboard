@@ -9,7 +9,7 @@ struct AboutView: View {
         List {
             Section {
                 Text("The keyboard does not save what you type. It does not send it anywhere. This app and the keyboard have no network code and no tracking.")
-                Text("Only your settings are saved, on this phone: themes, typing and speech choices, favourite emoji and saved text.")
+                Text("Only your settings are saved, on this phone: themes, typing and speech choices, favourite emoji, saved text, your own words, names you picked from contacts, typo fixes and swipe practice.")
                 Link(destination: Self.privacyPolicy) {
                     Label("Privacy policy", systemImage: "hand.raised")
                         .frame(minHeight: 44, alignment: .leading)
