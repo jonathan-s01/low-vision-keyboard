@@ -142,6 +142,12 @@ final class AppModel {
         redoStack.removeAll { $0.themeID == id }
     }
 
+    /// Reorders the themes. The active and dark mode themes are kept by id, so they don't change.
+    /// The keyboard's own Themes list reads the same order.
+    func moveTheme(from source: IndexSet, to destination: Int) {
+        edit { ThemeOperations.moveThemes(from: source, to: destination, in: &$0) }
+    }
+
     /// Resets the starter themes and brings back deleted ones. Other themes stay as they are.
     func restoreStarterThemes() {
         edit { ThemeOperations.restoreStarters(in: &$0) }

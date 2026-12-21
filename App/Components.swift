@@ -85,19 +85,40 @@ struct NoticeRow: View {
     }
 }
 
-/// Turns reordering on and off for the list it sits in. It says what it does, unlike a bare Edit
-/// button, and it is separate from a screen's own Done button. While it is on, each row shows a
-/// handle to drag, and VoiceOver offers Move up, Move down and drag in the actions menu. Swiping a
-/// row to delete keeps working.
-struct ReorderToggle: View {
-    @Environment(\.editMode) private var editMode
+/// Sentence for a time setting, such as "0.25 seconds".
+func seconds(_ value: Double) -> String {
+    String(format: "%.2f seconds", value)
+}
 
-    private var isOn: Bool { editMode?.wrappedValue.isEditing == true }
+/// Says something through VoiceOver. Does nothing when VoiceOver is off.
+@MainActor
+func announce(_ message: String) {
+    AccessibilityNotification.Announcement(message).post()
+}
 
-    var body: some View {
-        Button(isOn ? "Stop reordering" : "Reorder") {
-            withAnimation { editMode?.wrappedValue = isOn ? .inactive : .active }
+/// Where `Array.move(fromOffsets:toOffset:)` must put a row to move it one place up (-1) or down (1).
+func insertionPoint(from index: Int, by step: Int) -> Int {
+    step < 0 ? index - 1 : index + 2
+}
+
+extension View {
+    /// Move up and Move down in VoiceOver's actions menu, for a row in a list that can be reordered.
+    /// `move` gets the insertion point for `Array.move(fromOffsets:toOffset:)`. The announcement
+    /// names the row and its new place.
+    func moveActions(name: String, index: Int, count: Int, move: @escaping (IndexSet, Int) -> Void) -> some View {
+        accessibilityActions {
+            if index > 0 {
+                Button("Move up") {
+                    move(IndexSet(integer: index), insertionPoint(from: index, by: -1))
+                    announce("\(name) moved up. Now \(index) of \(count).")
+                }
+            }
+            if index < count - 1 {
+                Button("Move down") {
+                    move(IndexSet(integer: index), insertionPoint(from: index, by: 1))
+                    announce("\(name) moved down. Now \(index + 2) of \(count).")
+                }
+            }
         }
-        .accessibilityHint(isOn ? "Hides the handles" : "Shows handles to drag rows into a new order. VoiceOver adds Move up and Move down actions.")
     }
 }

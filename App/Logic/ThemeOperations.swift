@@ -45,4 +45,16 @@ enum ThemeOperations {
     static func add(_ theme: Theme, to settings: inout KeyboardSettings) {
         settings.themes.append(theme)
     }
+
+    /// Reorders the themes, with the meaning of `Array.move(fromOffsets:toOffset:)`: `destination`
+    /// is the place to insert before. The active and dark mode themes are stored by id, so they
+    /// stay the same themes.
+    static func moveThemes(from source: IndexSet, to destination: Int, in settings: inout KeyboardSettings) {
+        let moving = source.filter { settings.themes.indices.contains($0) }.sorted()
+        guard !moving.isEmpty else { return }
+        let items = moving.map { settings.themes[$0] }
+        let before = moving.filter { $0 < destination }.count
+        for index in moving.reversed() { settings.themes.remove(at: index) }
+        settings.themes.insert(contentsOf: items, at: min(max(destination - before, 0), settings.themes.count))
+    }
 }

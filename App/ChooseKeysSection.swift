@@ -33,7 +33,7 @@ struct ChooseKeysSection: View {
         } footer: {
             Text(session.page == .emoji
                  ? "The emoji keyboard's parts are chosen by tapping them. Individual emoji cannot be styled. Delete and the globe share their style with the other pages. Row and column styles do not reach the emoji keyboard."
-                 : "Rows and columns are counted on the page shown above. Row and column styles depend on the letter layout. If you change the layout in Typing, they may look different.")
+                 : "Rows and columns are counted on the page shown above. Row and column styles depend on the letter layout. If you change the layout in Look, Size and layout, they may look different.")
         }
     }
 

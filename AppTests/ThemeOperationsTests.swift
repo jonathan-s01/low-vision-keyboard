@@ -67,4 +67,36 @@ final class ThemeOperationsTests: XCTestCase {
         XCTAssertEqual(SettingsMerge.adoptingKeyboardChoices(from: disk, into: current).activeThemeID,
                        current.activeThemeID)
     }
+
+    func testMovingThemesChangesOrderOnly() {
+        var settings = KeyboardSettings()
+        settings.darkThemeID = settings.themes[1].id
+        let ids = settings.themes.map(\.id)
+        let active = settings.activeThemeID
+        ThemeOperations.moveThemes(from: IndexSet(integer: 0), to: 3, in: &settings)
+        XCTAssertEqual(settings.themes.map(\.id), [ids[1], ids[2], ids[0]] + ids.dropFirst(3))
+        XCTAssertEqual(Set(settings.themes.map(\.id)), Set(ids))
+        XCTAssertEqual(settings.activeThemeID, active)
+        XCTAssertEqual(settings.darkThemeID, ids[1])
+        ThemeOperations.moveThemes(from: IndexSet(integer: 2), to: 0, in: &settings)
+        XCTAssertEqual(settings.themes.map(\.id), ids)
+    }
+
+    func testMovingOneStepUpAndDown() {
+        var settings = KeyboardSettings()
+        let ids = settings.themes.map(\.id)
+        ThemeOperations.moveThemes(from: IndexSet(integer: 1), to: 0, in: &settings)
+        XCTAssertEqual(settings.themes.map(\.id).prefix(2), [ids[1], ids[0]])
+        ThemeOperations.moveThemes(from: IndexSet(integer: 0), to: 2, in: &settings)
+        XCTAssertEqual(settings.themes.map(\.id), ids)
+    }
+
+    func testMovingThemesIgnoresBadOffsets() {
+        var settings = KeyboardSettings()
+        let ids = settings.themes.map(\.id)
+        ThemeOperations.moveThemes(from: IndexSet(integer: 99), to: 0, in: &settings)
+        XCTAssertEqual(settings.themes.map(\.id), ids)
+        ThemeOperations.moveThemes(from: IndexSet(integer: 0), to: 999, in: &settings)
+        XCTAssertEqual(settings.themes.map(\.id), Array(ids.dropFirst()) + [ids[0]])
+    }
 }

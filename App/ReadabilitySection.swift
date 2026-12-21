@@ -124,7 +124,7 @@ struct KeyboardBackgroundSection: View {
         } header: {
             Text("Number row")
         } footer: {
-            Text("This only shows when the extra row of numbers is on in Typing.")
+            Text("This only shows when the extra row of numbers is on in Look, Size and layout.")
         }
     }
 }
@@ -150,7 +150,7 @@ struct BubbleSizeSection: View {
         } header: {
             Text("Bubble, whole theme")
         } footer: {
-            Text("The bubble is the large copy of a key that appears while you press it. Turn it on or off in Typing. To change one group of keys, choose them above, then use the Bubble part of their style.")
+            Text("The bubble is the large copy of a key that appears while you press it. Turn it on or off in Look, Size and layout. To change one group of keys, choose them above, then use the Bubble part of their style.")
         }
     }
 }

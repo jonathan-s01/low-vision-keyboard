@@ -3,16 +3,25 @@ import SwiftUI
 
 enum Destination: Hashable {
     case themes
+    case themePage(UUID)
     case themeEditor(UUID)
-    case typing
+    case themeChanges(UUID)
+    case sizeAndLayout
     case customLayout
+    case swipeTyping
     case swipePractice
-    case speech
-    case favouriteEmoji
+    case touchAndHold
+    case spelling
     case savedText
     case savedTextItem(UUID)
-    case tryIt
+    case whatItSays
+    case voice
+    case voiceOver
+    case soundsAndVibration
+    case favouriteEmoji
+    case emojiKeyboard
     case setup
+    case tryIt
     case backup
     case about
     case licence(String)
@@ -31,16 +40,25 @@ struct DestinationView: View {
     var body: some View {
         switch destination {
         case .themes: ThemesView()
+        case .themePage(let id): ThemePageView(themeID: id)
         case .themeEditor(let id): ThemeEditorView(themeID: id)
-        case .typing: TypingView()
+        case .themeChanges(let id): ThemeChangesView(themeID: id)
+        case .sizeAndLayout: SizeAndLayoutView()
         case .customLayout: CustomLayoutView()
+        case .swipeTyping: SwipeTypingView()
         case .swipePractice: SwipePracticeView()
-        case .speech: SpeechView()
-        case .favouriteEmoji: FavouriteEmojiView()
+        case .touchAndHold: TouchAndHoldView()
+        case .spelling: SpellingView()
         case .savedText: SavedTextView()
         case .savedTextItem(let id): SavedTextEditView(itemID: id)
-        case .tryIt: TryItView()
+        case .whatItSays: WhatItSaysView()
+        case .voice: VoiceView()
+        case .voiceOver: VoiceOverSettingsView()
+        case .soundsAndVibration: SoundsAndVibrationView()
+        case .favouriteEmoji: FavouriteEmojiView()
+        case .emojiKeyboard: EmojiKeyboardSettingsView()
         case .setup: SetupView()
+        case .tryIt: TryItView()
         case .backup: BackupView()
         case .about: AboutView()
         case .licence(let id): LicenceView(id: id)
