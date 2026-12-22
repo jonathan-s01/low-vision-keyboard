@@ -125,6 +125,8 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var savedTextHoldDelay = 0.4
     public var keySounds = false
     public var haptics = false
+    /// A short sound, different from the key clicks, when autocorrect or a personal typo fix changes a word.
+    public var correctionSound = false
 
     public init() {}
 

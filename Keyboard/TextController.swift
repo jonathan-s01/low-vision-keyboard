@@ -56,6 +56,8 @@ final class TextController {
         }
     }
     var onSpeak: (([Utterance]) -> Void)?
+    /// Autocorrect or a personal typo fix changed a word.
+    var onCorrected: (() -> Void)?
     var onChange: (() -> Void)?
     var onNextKeyboard: (() -> Void)?
     /// Delete or a cursor move ran into the start or end of the text. Called once, so the caller
@@ -468,6 +470,7 @@ final class TextController {
         // iOS and can take a moment, and the person is waiting to hear the word.
         onSpeak?(spoken)
         if let spokenFix {
+            onCorrected?()
             for _ in spokenFix.typed { proxy.deleteBackward() }
             proxy.insertText(spokenFix.corrected)
         }

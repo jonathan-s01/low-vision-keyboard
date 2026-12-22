@@ -184,6 +184,10 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
 
     private func wire() {
         text.onSpeak = { [weak self] in self?.speech.speak($0) }
+        text.onCorrected = { [weak self] in
+            guard let self, settings.typing.correctionSound else { return }
+            feedback.playCorrection()
+        }
         text.onChange = { [weak self] in self?.refreshState() }
         text.onNextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
         text.correctorProvider = { [weak self] in self?.words.readyCorrector() }
