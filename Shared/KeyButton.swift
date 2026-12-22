@@ -18,6 +18,8 @@ final class KeyButton: UIControl {
         }
     }
     var fontSize: CGFloat = 28 { didSet { restyle() } }
+    /// Draws the title in another typeface. Given the point size, it returns the font. Nil is the system font.
+    var fontOverride: ((CGFloat) -> UIFont)? { didSet { restyle() } }
     /// Lets a title use two lines, for narrow buttons such as the column above delete.
     var allowsTwoLines = false { didSet { label.numberOfLines = allowsTwoLines ? 2 : 1 } }
     /// Draws with the colours swapped, like a pressed key.
@@ -77,7 +79,8 @@ final class KeyButton: UIControl {
         symbolView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
             pointSize: fontSize, weight: style.fontWeight.symbolWeightForButtons)
         label.textColor = UIColor(style.text)
-        label.font = .systemFont(ofSize: fontSize * style.fontScale, weight: style.fontWeight.uiWeight)
+        label.font = fontOverride?(fontSize)
+            ?? .systemFont(ofSize: fontSize * style.fontScale, weight: style.fontWeight.uiWeight)
     }
 }
 

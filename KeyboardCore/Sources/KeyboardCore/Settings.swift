@@ -134,6 +134,75 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var allowsSwipe: Bool { swipeTyping && !typesOnTouch }
 }
 
+/// The typeface of the suggestion buttons.
+public enum SuggestionFont: String, Codable, Hashable, Sendable, CaseIterable {
+    case system, rounded, serif, monospaced
+}
+
+/// Word suggestions in the preview strip. Off until the person turns them on.
+public struct SuggestionSettings: Codable, Hashable, Sendable {
+    public static let counts = 1...3
+    public static let sizeRange = 14.0...48.0
+    /// Text can't be taller than this share of the button, so it never clips.
+    public static let heightShare = 0.8
+
+    public var enabled = false
+    /// How many words show: 1, 2 or 3. Fewer means each button is wider and its text larger.
+    public var count = 3
+    public var textSize = 28.0
+    public var font = SuggestionFont.system
+    public var bold = false
+    /// Nil follows the theme's key text colour.
+    public var textColor: RGBAColor?
+    /// Nil follows the theme's key colour.
+    public var backgroundColor: RGBAColor?
+    /// After a space, offer likely next words.
+    public var suggestsNextWords = true
+
+    public init() {}
+
+    /// Reads what is there. A file saved by an older version without a field gets the standard value.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let standard = SuggestionSettings()
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? standard.enabled
+        count = try c.decodeIfPresent(Int.self, forKey: .count) ?? standard.count
+        textSize = try c.decodeIfPresent(Double.self, forKey: .textSize) ?? standard.textSize
+        font = try c.decodeIfPresent(SuggestionFont.self, forKey: .font) ?? standard.font
+        bold = try c.decodeIfPresent(Bool.self, forKey: .bold) ?? standard.bold
+        textColor = try c.decodeIfPresent(RGBAColor.self, forKey: .textColor)
+        backgroundColor = try c.decodeIfPresent(RGBAColor.self, forKey: .backgroundColor)
+        suggestsNextWords = try c.decodeIfPresent(Bool.self, forKey: .suggestsNextWords) ?? standard.suggestsNextWords
+    }
+
+    /// Count and size inside their limits. A damaged file never gives a size that can't be used.
+    public var clamped: SuggestionSettings {
+        var copy = self
+        copy.count = min(max(count, Self.counts.lowerBound), Self.counts.upperBound)
+        let size = textSize.isFinite ? textSize : 28
+        copy.textSize = min(max(size, Self.sizeRange.lowerBound), Self.sizeRange.upperBound)
+        return copy
+    }
+
+    /// Fewer words get bigger text, as each button is wider.
+    public var sizeMultiplier: Double {
+        switch clamped.count {
+        case 1: 1.25
+        case 2: 1.1
+        default: 1
+        }
+    }
+
+    /// Points for the text in a button `buttonHeight` tall.
+    public func fontSize(buttonHeight: Double) -> Double {
+        let wanted = clamped.textSize * sizeMultiplier
+        return max(min(wanted, buttonHeight * Self.heightShare), 12)
+    }
+
+    /// Bold Text in iOS makes the text bold, as it does for the keys.
+    public func usesBold(systemBoldText: Bool) -> Bool { bold || systemBoldText }
+}
+
 /// Everything the app saves and the keyboard reads.
 public struct KeyboardSettings: Codable, Hashable, Sendable {
     public var themes: [Theme]
@@ -144,10 +213,12 @@ public struct KeyboardSettings: Codable, Hashable, Sendable {
     public var speech: SpeechSettings
     public var favoriteEmoji: FavoriteEmoji
     public var savedText: [SavedText]
+    public var suggestions: SuggestionSettings
 
     public init(themes: [Theme] = Theme.starters, activeThemeID: UUID? = nil,
                 typing: TypingSettings = TypingSettings(), speech: SpeechSettings = SpeechSettings(),
-                favoriteEmoji: FavoriteEmoji = FavoriteEmoji(), savedText: [SavedText] = []) {
+                favoriteEmoji: FavoriteEmoji = FavoriteEmoji(), savedText: [SavedText] = [],
+                suggestions: SuggestionSettings = SuggestionSettings()) {
         let themes = themes.isEmpty ? Theme.starters : themes
         self.themes = themes
         self.activeThemeID = activeThemeID ?? themes[0].id
@@ -155,6 +226,19 @@ public struct KeyboardSettings: Codable, Hashable, Sendable {
         self.speech = speech
         self.favoriteEmoji = favoriteEmoji
         self.savedText = savedText
+        self.suggestions = suggestions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        themes = try c.decode([Theme].self, forKey: .themes)
+        activeThemeID = try c.decode(UUID.self, forKey: .activeThemeID)
+        darkThemeID = try c.decodeIfPresent(UUID.self, forKey: .darkThemeID)
+        typing = try c.decode(TypingSettings.self, forKey: .typing)
+        speech = try c.decode(SpeechSettings.self, forKey: .speech)
+        favoriteEmoji = try c.decode(FavoriteEmoji.self, forKey: .favoriteEmoji)
+        savedText = try c.decode([SavedText].self, forKey: .savedText)
+        suggestions = try c.decodeIfPresent(SuggestionSettings.self, forKey: .suggestions) ?? SuggestionSettings()
     }
 
     public var activeTheme: Theme {

@@ -11,6 +11,10 @@ final class WordStore: @unchecked Sendable {
     private let lock = NSLock()
     private var decoder: TemplateSwipeDecoder?
     private var corrector: Autocorrector?
+    private var suggester: WordSuggester?
+    private var buildingSuggester = false
+    /// Called on the main thread when the suggestion index has finished building.
+    var onSuggesterReady: (@Sendable () -> Void)?
     private var decoderFailed = false
     private var buildingCorrector = false
     private var generation = 0
@@ -47,10 +51,42 @@ final class WordStore: @unchecked Sendable {
         return nil
     }
 
+    /// The suggestion index when it is ready. Otherwise starts building it and returns nil.
+    func readySuggester() -> WordSuggester? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let suggester { return suggester }
+        if !buildingSuggester, !decoderFailed {
+            buildingSuggester = true
+            let started = generation
+            decodeQueue.async { [self] in
+                let decoder = loadedDecoder()
+                correctorQueue.async { [self] in buildSuggester(from: decoder, generation: started) }
+            }
+        }
+        return nil
+    }
+
+    private func buildSuggester(from decoder: TemplateSwipeDecoder?, generation started: Int) {
+        let built = decoder.map { WordSuggester(decoder: $0) }
+        lock.lock()
+        var ready = false
+        if started == generation {
+            suggester = built
+            buildingSuggester = false
+            ready = built != nil
+        }
+        let notify = onSuggesterReady
+        lock.unlock()
+        if ready, let notify { DispatchQueue.main.async { notify() } }
+    }
+
     func unload() {
         lock.lock()
         decoder = nil
         corrector = nil
+        suggester = nil
+        buildingSuggester = false
         decoderFailed = false
         buildingCorrector = false
         generation += 1

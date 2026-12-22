@@ -228,3 +228,31 @@ import Testing
     let loaded = try KeyboardSettings.decoded(from: JSONSerialization.data(withJSONObject: old))
     #expect(loaded.favoriteEmoji.emoji == Array(twenty.prefix(15)))
 }
+
+@Test func suggestionsAreOffByDefaultAndOlderFilesLoadWithoutThem() throws {
+    #expect(KeyboardSettings().suggestions.enabled == false)
+    var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(KeyboardSettings())) as? [String: Any])
+    object.removeValue(forKey: "suggestions")
+    let old = try JSONSerialization.data(withJSONObject: object)
+    #expect(try JSONDecoder().decode(KeyboardSettings.self, from: old).suggestions == SuggestionSettings())
+    #expect(try KeyboardSettings.decoded(from: old).suggestions == SuggestionSettings())
+    // A struct from an older version with only some fields still loads.
+    let partial = try JSONDecoder().decode(SuggestionSettings.self, from: Data(#"{"enabled":true,"count":2}"#.utf8))
+    #expect(partial.enabled && partial.count == 2 && partial.textSize == 28 && partial.suggestsNextWords)
+}
+
+@Test func suggestionLookIsClampedAndBigEnoughForFewerWords() {
+    var options = SuggestionSettings()
+    options.count = 9
+    options.textSize = 500
+    #expect(options.clamped.count == 3 && options.clamped.textSize == 48)
+    options.count = 0
+    options.textSize = .nan
+    #expect(options.clamped.count == 1 && options.clamped.textSize == 28)
+    var three = SuggestionSettings(), one = SuggestionSettings()
+    three.count = 3
+    one.count = 1
+    #expect(one.fontSize(buttonHeight: 100) > three.fontSize(buttonHeight: 100))
+    #expect(one.fontSize(buttonHeight: 30) <= 30 * SuggestionSettings.heightShare)
+    #expect(three.usesBold(systemBoldText: true) && !three.usesBold(systemBoldText: false))
+}

@@ -163,6 +163,7 @@ enum BackupFile {
 
         result.typing = sanitized(settings.typing)
         result.speech = sanitized(settings.speech)
+        result.suggestions = sanitized(settings.suggestions)
 
         let emoji = settings.favoriteEmoji.emoji.filter { EmojiCheck.isSingleEmoji($0) }
         result.favoriteEmoji = FavoriteEmoji(emoji)
@@ -233,6 +234,11 @@ enum BackupFile {
             }
         }
         return result
+    }
+
+    /// Count and text size inside their limits.
+    static func sanitized(_ suggestions: SuggestionSettings) -> SuggestionSettings {
+        suggestions.clamped
     }
 
     static func sanitized(_ speech: SpeechSettings) -> SpeechSettings {

@@ -16,6 +16,7 @@ Status: early and in daily testing on an iPhone 15 Pro Max. It isn't on the App 
 **Typing**
 - Swipe typing that uses the previous word to guess better, and autocorrect that leaves your own text replacements alone
 - My words: words you add, and names from your contacts (first, middle and last names and nicknames, only when you ask), which swipe typing and autocorrect then know
+- Word suggestions (off by default): completions and likely next words in the large strip, from the bundled word list and your own words, never swear words. You choose 1, 2 or 3 words, size, font, bold and colours
 - My typo fixes: your own list of "typed this, meant that" pairs, checked before the built-in fixes
 - Optional swipe practice: swipe 30 words and, only if it clearly helps, the keyboard corrects for landing a little high, low, left or right
 - Labels in capitals by default, switchable
