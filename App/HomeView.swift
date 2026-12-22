@@ -18,7 +18,7 @@ struct HomeView: View {
                 Section("Typing") {
                     row(.swipeTyping, "scribble.variable", "Swipe typing",
                         model.settings.typing.allowsSwipe ? "On" : "Off")
-                    row(.touchAndHold, "hand.tap", "Touch and hold", "Touch, delete, More and 123 keys")
+                    row(.touchAndHold, "hand.tap", "Touch and hold", "Touch, delete, More and 123 keys, and tap practice")
                     row(.spelling, "textformat.abc", "Spelling and capitals", "Autocorrect, my words, contact names and typo fixes")
                     row(.savedText, "text.quote", "Saved text", savedSummary)
                 }

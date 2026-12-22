@@ -18,6 +18,7 @@ Status: early and in daily testing on an iPhone 15 Pro Max. It isn't on the App 
 - My words: words you add, and names from your contacts (first, middle and last names and nicknames, only when you ask), which swipe typing and autocorrect then know
 - My typo fixes: your own list of "typed this, meant that" pairs, checked before the built-in fixes
 - Optional swipe practice: swipe 30 words and, only if it clearly helps, the keyboard corrects for landing a little high, low, left or right
+- Optional tap practice (Typing, Touch and hold): tap about 40 keys on the letters, numbers and symbols pages and, only if it clearly helps, the keyboard corrects for landing a little off, for example hitting ! when you aim for ?. It can differ across the keyboard, and you can turn it off or delete the practice data
 - Labels in capitals by default, switchable
 - An arrows page with cursor keys, word jumps, speak word and sentence, paste and read all
 - Saved text for things you type often, like email addresses
@@ -36,7 +37,7 @@ Apple's dictation button stays available in the bar below the keyboard.
 
 ## Privacy
 
-The keyboards contain no network code. Typed text is never saved or logged. Swipe practice keeps only its own practice words' swipes, in the app on this phone, outside backups, and you can delete them. Speech, sounds, vibration, paste and saving recents need Full Access, and the app explains what each one uses it for. Don't put passwords in saved text. Backup files include your saved text, My words with any contact names, and My typo fixes, so keep them private. Contact names are read only when you ask, only the names are kept, and they stay in the keyboard's private storage on the phone. My words and My typo fixes are saved as files in the app group, so, like the settings, they are part of an iCloud or computer backup of the phone and come with you to a new phone. They are never sent anywhere by the app.
+The keyboards contain no network code. Typed text is never saved or logged. Swipe practice and tap practice keep only their own fixed practice words' swipes and where taps landed on the practice keys, in the app on this phone, outside backups, and you can delete them. Speech, sounds, vibration, paste and saving recents need Full Access, and the app explains what each one uses it for. Don't put passwords in saved text. Backup files include your saved text, My words with any contact names, and My typo fixes, so keep them private. Contact names are read only when you ask, only the names are kept, and they stay in the keyboard's private storage on the phone. My words and My typo fixes are saved as files in the app group, so, like the settings, they are part of an iCloud or computer backup of the phone and come with you to a new phone. They are never sent anywhere by the app.
 
 Swipe typing and autocorrect never suggest swear words or slurs, though you can still type them letter by letter, and adding one to My words turns it back on.
 

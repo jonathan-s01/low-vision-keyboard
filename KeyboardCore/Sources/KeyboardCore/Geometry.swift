@@ -163,3 +163,33 @@ public struct KeyboardGeometry: Hashable, Sendable {
         return dx * dx + dy * dy
     }
 }
+
+extension KeyboardGeometry {
+    /// A key width and a row height, the units a tap correction is measured in. The width is a plain
+    /// letter-sized key (weight 1) and the height is the bottom row's, which sits in the same place on
+    /// every page, so the same correction means the same distance on letters, numbers and symbols.
+    public var tapUnits: CGSize {
+        let unit = keys.first { $0.key.width == 1 } ?? keys.first
+        let bottom = keys.first { $0.key.action == .space } ?? unit
+        return CGSize(width: unit?.frame.width ?? 0, height: bottom?.frame.height ?? 0)
+    }
+
+    /// Where a touch counts as landing once `correction` is taken off it. Always inside the keyboard, so
+    /// keys at the edges stay reachable: a correction can push a touch against the edge, never off it.
+    public func correctedPoint(_ point: CGPoint, by correction: TapCorrection) -> CGPoint {
+        guard !correction.isZero, size.width > 0, size.height > 0 else { return point }
+        let units = tapUnits
+        guard units.width > 0, units.height > 0 else { return point }
+        let shift = correction.offset(atX: point.x / size.width, y: point.y / size.height)
+        func inside(_ value: Double, _ length: Double) -> Double { min(max(value, 0), length.nextDown) }
+        return CGPoint(x: inside(point.x - shift.x * units.width, size.width),
+                       y: inside(point.y - shift.y * units.height, size.height))
+    }
+
+    /// The key a tap at `point` hits for a person whose taps land off by `correction`. Nil only when the
+    /// touch itself is outside the keyboard.
+    public func key(at point: CGPoint, correctedBy correction: TapCorrection) -> PlacedKey? {
+        guard CGRect(origin: .zero, size: size).contains(point) else { return nil }
+        return key(at: correctedPoint(point, by: correction))
+    }
+}

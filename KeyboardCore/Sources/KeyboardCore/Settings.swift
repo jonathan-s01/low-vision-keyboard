@@ -84,6 +84,9 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var restDelay = 0.35
     /// Where this person's swipes land, found by Swipe practice. Taken off a swipe before it is decoded.
     public var swipeOffset = SwipeOffset.zero
+    /// Where this person's taps land, found by Tap practice. Taken off a touch before the keyboard works
+    /// out which key it hit, for taps and for the key under a finger. Swipes use `swipeOffset` instead.
+    public var tapCorrection = TapCorrection.zero
     public var deleteRemovesSwipedWord = true
     public var automaticCapitals = true
     public var doubleSpacePeriod = true

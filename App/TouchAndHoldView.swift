@@ -19,6 +19,27 @@ struct TouchAndHoldView: View {
             }
 
             Section {
+                NavigationLink(value: Destination.tapPractice) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Tap practice")
+                        Text(typing.tapCorrection.isZero
+                             ? "Tap about 40 keys to find out whether you land a little off, and fix it. Helps if you often hit the key next to the one you aim for."
+                             : "A correction is on. \(TapPracticeWords.describe(typing.tapCorrection))")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                }
+                if !typing.tapCorrection.isZero {
+                    Button("Turn the tap correction off") { model.edit { $0.typing.tapCorrection = .zero } }
+                        .frame(minHeight: 44)
+                }
+            } header: {
+                Text("Tap practice")
+            } footer: {
+                Text("The keyboard moves where your finger lands back by this much before it decides which key you hit. Swipes have their own correction in Swipe typing.")
+            }
+
+            Section {
                 SettingSlider(title: "Wait before delete repeats",
                               valueText: seconds(typing.deleteRepeatDelay),
                               detail: "How long to hold delete before it starts repeating.",
