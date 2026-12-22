@@ -189,6 +189,8 @@ enum BackupFile {
         t.restDelay = ThemeFile.clamp(t.restDelay, 0.1...1, fallback: 0.35)
         t.swipeOffset = SwipeOffset(x: ThemeFile.clamp(t.swipeOffset.x, -SwipeOffset.limit...SwipeOffset.limit, fallback: 0),
                                     y: ThemeFile.clamp(t.swipeOffset.y, -SwipeOffset.limit...SwipeOffset.limit, fallback: 0))
+        t.tapCorrection = TapCorrection(x: t.tapCorrection.x.map { ThemeFile.clamp($0, -TapCorrection.limit...TapCorrection.limit, fallback: 0) },
+                                        y: t.tapCorrection.y.map { ThemeFile.clamp($0, -TapCorrection.limit...TapCorrection.limit, fallback: 0) }).clamped
         t.heightFraction = ThemeFile.clamp(t.heightFraction, 0.25...0.5, fallback: 0.4)
         t.emojiSize = ThemeFile.clamp(t.emojiSize, 24...80, fallback: 44)
         t.emojiSearchSize = ThemeFile.clamp(t.emojiSearchSize, 20...64, fallback: 32)

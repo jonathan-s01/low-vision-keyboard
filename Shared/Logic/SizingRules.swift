@@ -140,6 +140,8 @@ struct TouchPolicy: Equatable {
     var speakLastWordDelay: Double
     var savedTextHoldDelay: Double
     var ignoresMultipleFingers: Bool
+    /// Where this person's taps land. Taken off a touch before the key under it is found.
+    var tapCorrection: TapCorrection
 
     init(_ typing: TypingSettings) {
         allowsSwipe = typing.allowsSwipe
@@ -151,6 +153,7 @@ struct TouchPolicy: Equatable {
         speakLastWordDelay = max(typing.speakLastWordDelay, 0.1)
         savedTextHoldDelay = max(typing.savedTextHoldDelay, 0.2)
         ignoresMultipleFingers = typing.ignoresMultipleFingers
+        tapCorrection = typing.tapCorrection.clamped
     }
 
     /// Holds start after the rest delay, so resting always means exploring first.

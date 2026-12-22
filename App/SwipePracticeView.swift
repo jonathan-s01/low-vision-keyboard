@@ -227,6 +227,7 @@ struct SwipePracticeView: View {
         switch kind {
         case .severalFingers: session.say("More than one finger touched, so that swipe was not counted. Try again with one finger.")
         case .tooShort: session.say("Slide through the letters")
+        case .slid, .offTheKeys: break
         }
     }
 

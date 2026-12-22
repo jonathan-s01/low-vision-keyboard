@@ -492,6 +492,20 @@ final class LogicTests: XCTestCase {
         XCTAssertGreaterThan(TouchPolicy(TypingSettings()).savedTextHoldDelay, TouchPolicy(TypingSettings()).speakLastWordDelay)
     }
 
+    func testTheTapCorrectionReachesTheTouchPolicyClamped() {
+        XCTAssertTrue(TouchPolicy(TypingSettings()).tapCorrection.isZero)
+        var typing = TypingSettings()
+        typing.tapCorrection = TapCorrection(x: [9, 0, -9], y: [0.2, 0, 0, 0])
+        let policy = TouchPolicy(typing)
+        XCTAssertEqual(policy.tapCorrection.x, [0.4, 0, -0.4])
+        // The same key is found whichever way the keyboard asks: the policy's correction is what
+        // TouchController hands to the geometry for taps, the pressed key, the bubble and VoiceOver.
+        let geometry = KeyboardGeometry(layout: .letters, size: CGSize(width: 430, height: 320), spacing: 6)
+        let q = geometry.keys.first { $0.key.id == "q" }!
+        let landedLeftOfQ = CGPoint(x: 0.5, y: q.frame.midY)
+        XCTAssertEqual(geometry.key(at: landedLeftOfQ, correctedBy: policy.tapCorrection)?.key.id, "q")
+    }
+
     func testTheHoldIsOnTheLettersPageKeyOnly() {
         // The key held is the 123 key, which is the only key on the letters page with this action.
         let holdKeys = KeyboardLayout.letters.rows.flatMap { $0 }.filter { $0.action == .page(.numbers) }

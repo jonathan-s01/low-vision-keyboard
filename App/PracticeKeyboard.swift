@@ -12,9 +12,19 @@ struct PracticeCapture {
     var keyPitch: Double
 }
 
+/// One finished tap: where the finger landed, in points inside the grid, and the grid it landed on.
+struct TapCapture {
+    var point: CGPoint
+    var grid: TapGrid
+}
+
 enum PracticeProblem {
     case severalFingers
     case tooShort
+    /// A tap that slid more than about half a key.
+    case slid
+    /// A tap above the keys, on the strip's room.
+    case offTheKeys
 }
 
 /// Claims every touch the moment it lands, so no gesture around the keyboard (swiping back to the last
@@ -50,7 +60,15 @@ private final class TouchClaimer: UIGestureRecognizer {
 /// The real keyboard's letters page, drawn by the same grid, with a touch layer that records one swipe
 /// at a time. It never types anything.
 final class PracticeKeyboardView: UIView {
+    enum Mode { case swipe, tap }
+
     let grid = KeyGridView()
+    var mode = Mode.swipe { didSet { updateAccessibility() } }
+    /// The page the grid shows, for tap practice.
+    var page = KeyboardPage.letters
+    /// Count a tap where the finger landed instead of where it lifted, as with Type when I touch a key.
+    var tapsOnTouchDown = false
+    var onTap: (TapCapture) -> Void = { _ in }
     var onSwipe: (PracticeCapture) -> Void = { _ in }
     var onProblem: (PracticeProblem) -> Void = { _ in }
     /// Room above the keys that the real keyboard gives to its preview strip.
@@ -83,10 +101,20 @@ final class PracticeKeyboardView: UIView {
         }
         // One element that passes touches straight through, so VoiceOver users can swipe on it.
         isAccessibilityElement = true
-        accessibilityLabel = "Swipe area. Slide through the letters of the word shown."
-        accessibilityHint = "Touch and slide with one finger, then lift."
         accessibilityTraits = .allowsDirectInteraction
         accessibilityDirectTouchOptions = .silentOnTouch
+        updateAccessibility()
+    }
+
+    private func updateAccessibility() {
+        switch mode {
+        case .swipe:
+            accessibilityLabel = "Swipe area. Slide through the letters of the word shown."
+            accessibilityHint = "Touch and slide with one finger, then lift."
+        case .tap:
+            accessibilityLabel = "Tap area. Tap the key shown, as you would to type."
+            accessibilityHint = "Touch with one finger, then lift. Nothing is typed."
+        }
     }
 
     @available(*, unavailable)
@@ -172,11 +200,23 @@ final class PracticeKeyboardView: UIView {
         defer { reset() }
         if spoiled { onProblem(.severalFingers); return }
         guard lifted, grid.geometry.keys.isEmpty == false else { return }
+        if mode == .tap { finishTap(); return }
         let pitch = Double(grid.geometry.letterKeyWidth) + grid.spacing
         var length = 0.0
         for (a, b) in zip(points, points.dropFirst()) { length += hypot(b.x - a.x, b.y - a.y) }
         guard points.count >= 2, length >= pitch * 0.6 else { onProblem(.tooShort); return }
         onSwipe(PracticeCapture(points: points, times: times, letterCenters: grid.geometry.letterCenters, keyPitch: pitch))
+    }
+
+    /// A tap is where the finger lifts (where the keyboard would type), or where it landed when keys type on touch.
+    private func finishTap() {
+        guard let landing = tapsOnTouchDown ? points.first : points.last else { return }
+        var length = 0.0
+        for (a, b) in zip(points, points.dropFirst()) { length += hypot(b.x - a.x, b.y - a.y) }
+        let pitch = Double(grid.geometry.letterKeyWidth) + grid.spacing
+        guard length <= pitch * 0.6 else { onProblem(.slid); return }
+        guard grid.bounds.contains(landing) else { onProblem(.offTheKeys); return }
+        onTap(TapCapture(point: landing, grid: TapGrid(page: page, geometry: grid.geometry)))
     }
 
     // MARK: Trail
@@ -214,8 +254,14 @@ struct PracticeKeyboard: UIViewRepresentable {
     var hiddenKeyIDs: Set<String>
     var stripHeight: CGFloat
     var trailWidth: Double
-    var onSwipe: (PracticeCapture) -> Void
+    var onSwipe: (PracticeCapture) -> Void = { _ in }
     var onProblem: (PracticeProblem) -> Void
+    /// For tap practice: the page to draw and what to do with each tap.
+    var mode = PracticeKeyboardView.Mode.swipe
+    var page = KeyboardPage.letters
+    var pageLayout: KeyboardLayout?
+    var tapsOnTouchDown = false
+    var onTap: (TapCapture) -> Void = { _ in }
 
     func makeUIView(context: Context) -> PracticeKeyboardView {
         let view = PracticeKeyboardView()
@@ -230,6 +276,10 @@ struct PracticeKeyboard: UIViewRepresentable {
     private func configure(_ view: PracticeKeyboardView) {
         view.onSwipe = onSwipe
         view.onProblem = onProblem
+        view.onTap = onTap
+        view.mode = mode
+        view.page = page
+        view.tapsOnTouchDown = tapsOnTouchDown
         view.stripHeight = stripHeight
         view.trailWidth = CGFloat(trailWidth)
         view.trailColor = UIColor(theme.base.text)
@@ -239,7 +289,7 @@ struct PracticeKeyboard: UIViewRepresentable {
         view.grid.theme = theme
         view.grid.spacing = theme.effectiveKeySpacing
         view.grid.lettersLayout = lettersLayout
-        view.grid.layout = lettersLayout
+        view.grid.layout = pageLayout ?? lettersLayout
         view.grid.showsNumberRow = showsNumberRow
         view.grid.labelCase = labelCase
         view.grid.hiddenKeyIDs = hiddenKeyIDs

@@ -78,6 +78,13 @@ final class TouchController {
 
     private var geometry: KeyboardGeometry { geometryProvider() }
 
+    /// The key a touch hits for this person, with their tap correction taken off. Every part of the keyboard
+    /// that asks which key is under a finger (the key shown pressed, the bubble, what VoiceOver reads, what
+    /// lifting types) goes through here, so they always agree.
+    private func keyUnder(_ point: CGPoint) -> PlacedKey? {
+        geometry.key(at: point, correctedBy: policy.tapCorrection)
+    }
+
     // MARK: Events
 
     func began(_ touches: Set<UITouch>, event: UIEvent?, in view: UIView) {
@@ -92,7 +99,7 @@ final class TouchController {
         }
         for touch in touches {
             let point = touch.location(in: view)
-            guard let key = geometry.key(at: point) else { continue }
+            guard let key = keyUnder(point) else { continue }
             commitOthers()
             let session = Session(start: point, key: key, time: touch.timestamp)
             let id = ObjectIdentifier(touch)
@@ -140,7 +147,7 @@ final class TouchController {
                     session.points.append(sample.location(in: view))
                     session.times.append(sample.timestamp)
                 }
-                if let key = geometry.key(at: point), TouchRules.isLetter(key.key) {
+                if let key = keyUnder(point), TouchRules.isLetter(key.key) {
                     session.visitedLetters.insert(key.key.id)
                 }
                 delegate?.touchSwipe(session.points, times: session.times, finished: false)
@@ -172,13 +179,13 @@ final class TouchController {
             remove(id)
             switch session.mode {
             case .pending, .exploring:
-                if !session.didRepeat, let key = geometry.key(at: point) { commit(key, from: .touch) }
+                if !session.didRepeat, let key = keyUnder(point) { commit(key, from: .touch) }
             case .swiping:
                 session.points.append(point)
                 session.times.append(touch.timestamp)
                 if TouchRules.isTapLike(visitedLetterKeys: session.visitedLetters.count) {
                     delegate?.touchSwipeCancelled()
-                    if let key = geometry.key(at: point) { commit(key, from: .touch) }
+                    if let key = keyUnder(point) { commit(key, from: .touch) }
                 } else {
                     delegate?.touchSwipe(session.points, times: session.times, finished: true)
                 }
@@ -274,14 +281,14 @@ final class TouchController {
         session.key = nil
         session.points.append(point)
         session.times.append(time)
-        if let key = geometry.key(at: point), TouchRules.isLetter(key.key) {
+        if let key = keyUnder(point), TouchRules.isLetter(key.key) {
             session.visitedLetters.insert(key.key.id)
         }
         delegate?.touchSwipe(session.points, times: session.times, finished: false)
     }
 
     private func updateKey(_ session: Session, at point: CGPoint, announce: Bool) {
-        let newKey = geometry.key(at: point)
+        let newKey = keyUnder(point)
         guard newKey?.key.id != session.key?.key.id else { return }
         session.key = newKey
         armHold(session)
@@ -377,7 +384,7 @@ final class TouchController {
                 ids.insert(key.key.id)
                 focus = key
                 popup = session.mode == .cursor || session.mode == .held ? nil : key
-            } else if session.mode == .swiping, let key = geometry.key(at: session.location) {
+            } else if session.mode == .swiping, let key = keyUnder(session.location) {
                 focus = key
                 popup = nil
             }
