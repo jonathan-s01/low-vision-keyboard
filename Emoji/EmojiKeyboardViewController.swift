@@ -196,7 +196,7 @@ final class EmojiKeyboardViewController: UIInputViewController {
         let height = view.bounds.height
         guard height > 0 else { return }
         let size = CGSize(width: view.bounds.width, height: min(lettersHeight, height))
-        page.keyFrames = PageKeyFrames.make(letters: letterLayout, size: size, spacing: theme.keySpacing,
+        page.keyFrames = PageKeyFrames.make(letters: letterLayout, size: size, spacing: theme.effectiveKeySpacing,
                                             showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap,
                                             pageHeight: height)
     }

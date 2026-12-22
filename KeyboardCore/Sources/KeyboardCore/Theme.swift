@@ -153,8 +153,8 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
     public var rules: [StyleRule]
     /// Extra space in points between the number row and the letter rows, so they read as separate.
     public var numberRowGap: Double
-    /// An optional line in the middle of that gap.
-    public var numberRowDivider: NumberRowDivider
+    /// Lines between rows and between keys. The line under the number row is one of them.
+    public var lines: KeyLines
     /// Points between keys, from 0 to 12.
     public var keySpacing: Double
     /// How big the bubble above a pressed key is. Keys can scale it in their own style.
@@ -167,7 +167,7 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
     public init(id: UUID = UUID(), name: String, keyboardBackground: RGBAColor,
                 base: ResolvedKeyStyle, rules: [StyleRule] = [],
                 numberRowGap: Double = Theme.standardNumberRowGap,
-                numberRowDivider: NumberRowDivider = NumberRowDivider(),
+                numberRowDivider: NumberRowDivider = NumberRowDivider(), lines: KeyLines? = nil,
                 keySpacing: Double = Theme.standardKeySpacing, bubbleSize: KeyPopupSize = .medium) {
         self.id = id
         self.name = name
@@ -175,13 +175,13 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
         self.base = base
         self.rules = rules
         self.numberRowGap = numberRowGap
-        self.numberRowDivider = numberRowDivider
+        self.lines = lines ?? KeyLines(migrating: numberRowDivider)
         self.keySpacing = keySpacing
         self.bubbleSize = bubbleSize
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, keyboardBackground, base, rules, numberRowGap, numberRowDivider, keySpacing, bubbleSize
+        case id, name, keyboardBackground, base, rules, numberRowGap, numberRowDivider, lines, keySpacing, bubbleSize
     }
 
     /// Themes saved before the number row gap, key spacing or bubble size existed get the standard ones.
@@ -193,10 +193,39 @@ public struct Theme: Codable, Hashable, Sendable, Identifiable {
         base = try values.decode(ResolvedKeyStyle.self, forKey: .base)
         rules = try values.decode([StyleRule].self, forKey: .rules)
         numberRowGap = try values.decodeIfPresent(Double.self, forKey: .numberRowGap) ?? Theme.standardNumberRowGap
-        numberRowDivider = try values.decodeIfPresent(NumberRowDivider.self, forKey: .numberRowDivider)
-            ?? NumberRowDivider()
+        if let saved = try values.decodeIfPresent(KeyLines.self, forKey: .lines) {
+            lines = saved
+        } else {
+            lines = KeyLines(migrating: try values.decodeIfPresent(NumberRowDivider.self, forKey: .numberRowDivider)
+                ?? NumberRowDivider())
+        }
         keySpacing = try values.decodeIfPresent(Double.self, forKey: .keySpacing) ?? Theme.standardKeySpacing
         bubbleSize = try values.decodeIfPresent(KeyPopupSize.self, forKey: .bubbleSize) ?? .medium
+    }
+
+    /// Written so that older versions of the app still show the number row line.
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
+        try values.encode(keyboardBackground, forKey: .keyboardBackground)
+        try values.encode(base, forKey: .base)
+        try values.encode(rules, forKey: .rules)
+        try values.encode(numberRowGap, forKey: .numberRowGap)
+        try values.encode(numberRowDivider, forKey: .numberRowDivider)
+        try values.encode(lines, forKey: .lines)
+        try values.encode(keySpacing, forKey: .keySpacing)
+        try values.encode(bubbleSize, forKey: .bubbleSize)
+    }
+
+    /// The number row line as older versions of the app saw it.
+    public var numberRowDivider: NumberRowDivider {
+        NumberRowDivider(isOn: lines.coversNumberRowGap, color: lines.color, thickness: lines.thickness)
+    }
+
+    /// The spacing the layout uses: the chosen one, widened when the lines need more room.
+    public var effectiveKeySpacing: Double {
+        lines.requiredSpacing.map { max(keySpacing, $0) } ?? keySpacing
     }
 
     public func style(for key: Key, at position: KeyPosition) -> ResolvedKeyStyle {

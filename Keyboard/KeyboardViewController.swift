@@ -245,7 +245,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         let typing = settings.typing
         view.backgroundColor = UIColor(theme.keyboardBackground)
         keyGrid.theme = theme
-        keyGrid.spacing = theme.keySpacing
+        keyGrid.spacing = theme.effectiveKeySpacing
         keyGrid.lettersLayout = letterLayout
         keyGrid.showsNumberRow = typing.showsNumberRow
         keyGrid.labelCase = typing.labelCase
@@ -286,7 +286,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     /// layout and screen. The pages also cover the strip's room, so the frames are anchored to the bottom.
     private func updateDeleteFrames() {
         let typing = settings.typing
-        let frames = PageKeyFrames.make(letters: letterLayout, size: content.lettersSize, spacing: theme.keySpacing,
+        let frames = PageKeyFrames.make(letters: letterLayout, size: content.lettersSize, spacing: theme.effectiveKeySpacing,
                                         showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap,
                                         pageHeight: content.bounds.height)
         toolsPage.keyFrames = frames
@@ -391,7 +391,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
                 return .init(placed: placed, label: key.spokenName, value: nil, spellsOut: false)
             }
         }
-        surface.setKeys(infos, spacing: CGFloat(theme.keySpacing),
+        surface.setKeys(infos, spacing: CGFloat(theme.effectiveKeySpacing),
                         onActivate: { [weak self] placed in self?.touches.accessibilityActivated(placed) },
                         onSpeakLastWord: { @MainActor @Sendable [weak self] in self?.speakLastWord() },
                         onOpenSavedText: { @MainActor @Sendable [weak self] in self?.openSavedText() })
@@ -475,10 +475,10 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
     private func neighbors() -> [Character: Set<Character>] {
         let size = keyGrid.bounds.size
         let typing = settings.typing
-        let key = [String(describing: size), typing.arrangement.rawValue, String(letterLayout.hashValue), "\(theme.keySpacing)", "\(typing.showsNumberRow)",
+        let key = [String(describing: size), typing.arrangement.rawValue, String(letterLayout.hashValue), "\(theme.effectiveKeySpacing)", "\(typing.showsNumberRow)",
                    "\(theme.numberRowGap)"]
         if let cachedNeighbors, cachedNeighbors.key == key { return cachedNeighbors.map }
-        let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: theme.keySpacing,
+        let geometry = KeyboardGeometry(layout: letterLayout, size: size, spacing: theme.effectiveKeySpacing,
                                         showsNumberRow: typing.showsNumberRow, numberRowGap: theme.numberRowGap)
         var frames: [Character: CGRect] = [:]
         for placed in geometry.keys where TouchRules.isLetter(placed.key) {
@@ -563,7 +563,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         // The surface and the grid share one frame today, and converting keeps it true if they stop.
         let converted = points.map { surface.convert($0, to: keyGrid) }
         // Key pitch (key plus gap) matches the distance between key centres the decoder was tuned on.
-        let keyWidth = Double(geometry.letterKeyWidth) + theme.keySpacing
+        let keyWidth = Double(geometry.letterKeyWidth) + theme.effectiveKeySpacing
         // Swipe practice found where this person lands. Only the decoder sees the corrected path: taps
         // and the trail stay where the finger was.
         let points = settings.typing.swipeOffset.subtracted(from: converted, keyWidth: keyWidth,

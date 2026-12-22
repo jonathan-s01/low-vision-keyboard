@@ -82,7 +82,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
         self.emojiSize = max(CGFloat(emojiSize), 16)
         backgroundColor = UIColor(theme.keyboardBackground)
         keys.theme = theme
-        keys.spacing = theme.keySpacing
+        keys.spacing = theme.effectiveKeySpacing
         var policy = TouchPolicy(typing)
         policy.allowsSwipe = false
         touches.policy = policy
@@ -129,7 +129,7 @@ final class EmojiSearchView: UIView, UICollectionViewDataSource, UICollectionVie
             TouchSurfaceView.KeyInfo(placed: $0, label: $0.key.spokenName, value: nil,
                                      spellsOut: TouchRules.isLetter($0.key))
         }
-        surface.setKeys(infos, spacing: CGFloat(theme.keySpacing),
+        surface.setKeys(infos, spacing: CGFloat(theme.effectiveKeySpacing),
                         onActivate: { [weak self] placed in self?.touches.accessibilityActivated(placed) })
     }
 

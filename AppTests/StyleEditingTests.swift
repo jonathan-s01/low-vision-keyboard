@@ -114,7 +114,7 @@ final class NumberRowThemeTests: XCTestCase {
     func testNumberRowSettingsSurviveThemeFiles() throws {
         var theme = Theme.starters[0]
         theme.numberRowGap = 99
-        theme.numberRowDivider = NumberRowDivider(isOn: true, color: .white, thickness: 20)
+        theme.lines = KeyLines(migrating: NumberRowDivider(isOn: true, color: .white, thickness: 20))
         let result = try ThemeFile.importTheme(from: ThemeFile.export(theme))
         XCTAssertEqual(result.theme.numberRowGap, 40)
         XCTAssertEqual(result.theme.numberRowDivider, NumberRowDivider(isOn: true, color: .white, thickness: 8))

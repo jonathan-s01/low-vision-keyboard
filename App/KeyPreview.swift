@@ -129,7 +129,7 @@ struct ThemeThumbnail: View {
     var customLayouts = CustomLayouts()
 
     var body: some View {
-        KeyPreview(theme: theme, layout: KeyboardLayout.layout(for: .letters, arrangement: arrangement, custom: customLayouts) ?? .letters, spacing: theme.keySpacing, showsNumberRow: false,
+        KeyPreview(theme: theme, layout: KeyboardLayout.layout(for: .letters, arrangement: arrangement, custom: customLayouts) ?? .letters, spacing: theme.effectiveKeySpacing, showsNumberRow: false,
                    labelCase: .alwaysCapitals, interactive: false)
             .frame(height: 96)
             .allowsHitTesting(false)

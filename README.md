@@ -11,7 +11,7 @@ Status: early and in daily testing on an iPhone 15 Pro Max. It isn't on the App 
 - Style whole rows, columns, key types or alternating grids at once
 - Themes, with automatic light and dark themes, plus export and import of theme files
 - Large key bubbles, up to a huge size, styled per key
-- A gap or divider line between the number row and the letters
+- A gap between the number row and the letters, and lines wherever you want them: between any rows, between keys, or a full grid, with your own colour and thickness
 
 **Typing**
 - Swipe typing that uses the previous word to guess better, and autocorrect that leaves your own text replacements alone

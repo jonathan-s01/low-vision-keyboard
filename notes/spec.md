@@ -49,7 +49,11 @@ The whole keyboard has a height. Each theme has its own background, key spacing 
 
 Each key can also style its bubble, the large copy that appears above it while it is pressed: bubble colour, border colour, text colour and a size multiplier. These use the same groups and rules as everything else, in a "Bubble" part of the style editor. The theme's own bubble size (small, medium, large or huge) is chosen in a Bubble section of the theme editor, next to those per-key settings.
 
-The extra number row is kept visibly apart from the letters. Each theme has a gap size (10 points by default) and an optional divider line with its own colour and thickness, drawn in the gap. Both show in the app's preview.
+The extra number row is kept visibly apart from the letters. Each theme has a gap size (10 points by default).
+
+### Lines
+
+Each theme has `KeyLines`: lines between rows (any gap on or off, or all), lines between the keys of a row (none, all rows, or chosen rows), one colour (default the text colour, with a contrast warning under 3 to 1 against the keyboard background) and a thickness of 1 to 8 points. Presets: none, under the number row only, between every row, grid (rows and keys). Rows are counted on the page shown: the number row is -1 and the rest start at 0, so a line under row 1 appears on every page that has a row after it (letters, numbers, symbols, custom layouts). A page with fewer rows shows only the lines it has. `KeyLines.rects(in:)` places each line in the gap between key frames, so lines never cover a key, label or touch area, and touches still go to the nearest key. Lines thicker than the key spacing widen the spacing for the whole theme (`Theme.effectiveKeySpacing`, used by every page so keys still line up); the editor says so. The number row line alone keeps its own gap and its old rule that it is never thicker than the number row gap. Old themes with `numberRowDivider` become the same line (`KeyLines(migrating:)`); new files also write `numberRowDivider` so older versions still open them and show that line. The Accessible Emoji keyboard's emoji pages use their own grid and draw no lines; only its search keyboard, which uses the shared key grid, shows them. Editor: Lines section with the presets, then Choose lines with a live preview.
 
 - Background: solid colour or gradient first. Photos come later, shrunk to fit the memory limit.
 - Letter labels: always capitals by default, with a switch to make them follow shift. With labels always in capitals, the shift key itself must clearly show whether shift is on.

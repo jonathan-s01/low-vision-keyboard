@@ -156,7 +156,7 @@ import Testing
 @Test func numberRowSettingsSurviveSaving() throws {
     var settings = KeyboardSettings()
     settings.themes[0].numberRowGap = 22
-    settings.themes[0].numberRowDivider = NumberRowDivider(isOn: true, color: .white, thickness: 4)
+    settings.themes[0].lines = KeyLines(migrating: NumberRowDivider(isOn: true, color: .white, thickness: 4))
     let loaded = try KeyboardSettings.decoded(from: JSONEncoder().encode(settings))
     #expect(loaded.themes[0].numberRowGap == 22)
     #expect(loaded.themes[0].numberRowDivider == NumberRowDivider(isOn: true, color: .white, thickness: 4))

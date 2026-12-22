@@ -91,12 +91,16 @@ enum ThemeFile {
                 StyleRule(id: keepingIDs ? $0.id : UUID(), selector: clean($0.selector), style: clean($0.style))
             },
             numberRowGap: clamp(theme.numberRowGap, 0...40, fallback: Theme.standardNumberRowGap),
-            numberRowDivider: NumberRowDivider(
-                isOn: theme.numberRowDivider.isOn, color: theme.numberRowDivider.color.map(clean),
-                thickness: clamp(theme.numberRowDivider.thickness, 0...8, fallback: 2)),
+            lines: cleanLines(theme.lines),
             keySpacing: clamp(theme.keySpacing, Theme.keySpacingRange, fallback: Theme.standardKeySpacing),
             bubbleSize: theme.bubbleSize)
         return ImportResult(theme: result, notes: notes)
+    }
+
+    static func cleanLines(_ lines: KeyLines) -> KeyLines {
+        var cleaned = lines.sanitized()
+        cleaned.color = lines.color.map(clean)
+        return cleaned
     }
 
     static func clamp(_ value: Double, _ range: ClosedRange<Double>, fallback: Double? = nil) -> Double {

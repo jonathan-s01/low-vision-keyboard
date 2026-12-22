@@ -137,7 +137,7 @@ struct CustomLayoutView: View {
             let lettersLayout = custom.layout(for: .letters) ?? .letters
             KeyPreview(theme: model.settings.activeTheme,
                        layout: custom.layout(for: page) ?? .letters, lettersLayout: lettersLayout,
-                       spacing: model.settings.activeTheme.keySpacing, showsNumberRow: false,
+                       spacing: model.settings.activeTheme.effectiveKeySpacing, showsNumberRow: false,
                        labelCase: model.settings.typing.labelCase, interactive: false)
                 .frame(height: 170)
                 .allowsHitTesting(false)

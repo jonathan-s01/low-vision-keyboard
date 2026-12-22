@@ -237,7 +237,7 @@ struct PracticeKeyboard: UIViewRepresentable {
         view.backgroundColor = UIColor(theme.keyboardBackground)
         // The same settings the keyboard gives its own grid.
         view.grid.theme = theme
-        view.grid.spacing = theme.keySpacing
+        view.grid.spacing = theme.effectiveKeySpacing
         view.grid.lettersLayout = lettersLayout
         view.grid.layout = lettersLayout
         view.grid.showsNumberRow = showsNumberRow

@@ -36,6 +36,7 @@ struct ThemeEditorView: View {
                     BubbleSizeSection(theme: theme)
                     ReadabilitySection(theme: theme, context: context)
                     KeyboardBackgroundSection(theme: theme)
+                    LinesSection(theme: theme, context: context)
                     Section {
                         NavigationLink(value: Destination.themeChanges(theme.id)) {
                             HStack {
@@ -78,7 +79,7 @@ struct ThemeEditorView: View {
             pagePicker
             KeyPreview(theme: theme, layout: layout,
                        lettersLayout: KeyCatalog.layout(page: .letters, context: context) ?? .letters,
-                       spacing: theme.keySpacing,
+                       spacing: theme.effectiveKeySpacing,
                        showsNumberRow: typing.showsNumberRow, labelCase: typing.labelCase,
                        selectedIDs: session.selectedIDs(on: session.page, context: context),
                        onToggle: { session.toggle($0, context: context) })

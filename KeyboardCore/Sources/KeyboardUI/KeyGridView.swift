@@ -114,14 +114,12 @@ public final class KeyGridView: UIView {
         }
     }
 
-    /// The line between the number row and the letters.
+    /// The lines between rows and between keys. They sit in the gaps, so they never touch a key.
     private func drawDivider() {
-        let divider = theme.numberRowDivider
-        guard divider.isOn, divider.thickness > 0, let y = geometry.dividerY else { return }
-        let thickness = min(divider.thickness, max(theme.numberRowGap, 1))
-        let path = UIBezierPath(rect: CGRect(x: 0, y: y - thickness / 2, width: bounds.width, height: thickness))
-        UIColor(divider.color ?? theme.base.text).setFill()
-        path.fill()
+        let rects = theme.lines.rects(in: geometry, numberRowGap: theme.numberRowGap)
+        guard !rects.isEmpty else { return }
+        UIColor(theme.lines.color ?? theme.base.text).setFill()
+        for rect in rects { UIBezierPath(rect: rect).fill() }
     }
 
     private func drawKey(_ placed: PlacedKey) {
