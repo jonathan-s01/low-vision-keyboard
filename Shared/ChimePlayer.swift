@@ -16,10 +16,11 @@ final class ChimePlayer {
         }
         guard let player else { return }
         let session = AVAudioSession.sharedInstance()
-        // Speech may already have the sound going, so it is left alone. Otherwise the chime mixes in
-        // with whatever else is playing, and doesn't stop it.
+        // Playback, so it is heard with the ring switch on silent, unlike the key clicks. Speech may
+        // already have the sound going, so it is left alone. Otherwise the chime mixes in with whatever
+        // else is playing, and doesn't stop it.
         if session.category != .playback {
-            try? session.setCategory(.ambient, options: [.mixWithOthers])
+            try? session.setCategory(.playback, options: [.mixWithOthers])
             try? session.setActive(true)
         }
         player.volume = Float(min(max(volume, CorrectionChime.volumeRange.lowerBound), CorrectionChime.volumeRange.upperBound))
