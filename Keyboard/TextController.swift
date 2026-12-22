@@ -32,6 +32,12 @@ final class TextController {
         let trigger: String
     }
 
+    struct AcceptedSuggestion: Equatable {
+        let word: String
+        /// The letters that were typed before the tap. Empty for a next word.
+        let typed: String
+    }
+
     private struct ContextSnapshot: Equatable {
         var before: String?
         var after: String?
@@ -43,7 +49,12 @@ final class TextController {
     }
 
     var proxyProvider: () -> UITextDocumentProxy
-    var settings = KeyboardSettings() { didSet { planner.settings = settings.speech } }
+    var settings = KeyboardSettings() {
+        didSet {
+            planner.settings = settings.speech
+            if !settings.suggestions.enabled, !suggestions.isEmpty { suggestions = [] }
+        }
+    }
     var onSpeak: (([Utterance]) -> Void)?
     var onChange: (() -> Void)?
     var onNextKeyboard: (() -> Void)?
@@ -57,12 +68,18 @@ final class TextController {
     var personalProvider: () -> PersonalCorrections? = { nil }
     var neighborsProvider: () -> [Character: Set<Character>] = { [:] }
     var lexicon = LexiconIndex()
+    /// Nil until the suggestion index is ready. Only asked when suggestions are on.
+    var suggesterProvider: () -> WordSuggester? = { nil }
 
     private(set) var planner = SpeechPlanner()
     private(set) var shift = ShiftModel()
     private(set) var page = KeyboardPage.letters
     private(set) var swipe: SwipeRecord?
     private(set) var correction: CorrectionRecord?
+    /// Words offered in the strip, in the case they will be typed. Empty when suggestions are off.
+    private(set) var suggestions: [String] = []
+    private(set) var accepted: AcceptedSuggestion?
+    private var suggestionPartial = ""
 
     private var queue = OrderedQueue<@MainActor () -> Void>()
     private var tracker = OwnEditTracker()
@@ -169,6 +186,16 @@ final class TextController {
         enqueue { [self] in swapSwipedWord(toAlternative: index) }
     }
 
+    func chooseSuggestion(at index: Int) {
+        enqueue { [self] in acceptSuggestion(at: index) }
+    }
+
+    /// Works the suggestions out again, for when the index has just finished loading.
+    func refreshSuggestions() {
+        updateSuggestions()
+        onChange?()
+    }
+
     /// Brings back the typed word after a correction.
     func restoreOriginal() {
         enqueue { [self] in
@@ -182,6 +209,7 @@ final class TextController {
         if !force && tracker.isOwn(at: now()) { return }
         forgetPosition()
         refreshAutoCapitals()
+        updateSuggestions()
         onChange?()
     }
 
@@ -344,6 +372,11 @@ final class TextController {
         if let record = correction {
             if repeating { onRepeatDeleted?() }
             restore(record)
+            return
+        }
+        if settings.typing.deleteRemovesSwipedWord, let record = accepted {
+            if repeating { onRepeatDeleted?() }
+            undoSuggestion(record)
             return
         }
         if let record = swipe { rejected.append(record.word) }
@@ -521,6 +554,90 @@ final class TextController {
         afterEdit()
     }
 
+    // MARK: Suggestions
+
+    /// Looks up the words for what is before the cursor. Does nothing at all while suggestions are off.
+    private func updateSuggestions() {
+        func clear() {
+            if !suggestions.isEmpty { suggestions = [] }
+            suggestionPartial = ""
+        }
+        let options = settings.suggestions.clamped
+        guard options.enabled else { return clear() }
+        guard page == .letters, swipe == nil, correction == nil, !wordIsSwiped, !wordIsItem,
+              fieldAllowsAutocorrect, proxy.documentContextAfterInput?.first?.isLetter != true else { return clear() }
+        ensureTail()
+        let before = tail ?? ""
+        let partial = SuggestionRules.partialWord(in: before)
+        if partial.isEmpty {
+            guard options.suggestsNextWords, SuggestionRules.offersNextWords(after: before) else { return clear() }
+        } else if partial.count != SpeechPlanner.trailingWord(in: before).count {
+            return clear()
+        }
+        guard let suggester = suggesterProvider() else { return clear() }
+        var previous = SuggestionRules.previousWord(before: partial, in: before)
+        let mayBeCut = previous != nil && SuggestionRules.previousWordMayBeCut(in: before, tailLength: Self.tailLength)
+        if (previous == nil || mayBeCut), before.count >= Self.tailLength {
+            let full = proxy.documentContextBeforeInput ?? ""
+            if full.hasSuffix(partial) { previous = SuggestionRules.previousWord(before: partial, in: full) }
+        }
+        let found = suggester.suggestions(partial: partial, previousWord: previous, limit: options.count,
+                                          capitalizeFirst: shift.mode != .off, allCaps: shift.mode == .locked)
+        suggestionPartial = partial
+        if found != suggestions { suggestions = found }
+    }
+
+    private func acceptSuggestion(at index: Int) {
+        guard suggestions.indices.contains(index) else { return }
+        let word = suggestions[index]
+        ensureTail()
+        let partial = SuggestionRules.partialWord(in: tail ?? "")
+        // The text changed since the words were worked out: do nothing rather than type the wrong thing.
+        guard partial == suggestionPartial else { return }
+        let edit = SuggestionRules.acceptance(typed: partial, word: word)
+        tracker.noteEdit(at: now())
+        for _ in 0..<edit.deleteCount { proxy.deleteBackward() }
+        proxy.insertText(edit.insert)
+        _ = planner.deletedWord(partial)
+        onSpeak?(planner.insertedWord(word))
+        _ = planner.inserted(" ", contextBefore: nil)
+        removeFromTail(partial.count)
+        append(edit.insert)
+        shift.typedLetter()
+        clearTransient()
+        accepted = AcceptedSuggestion(word: word, typed: partial)
+        wordIsSwiped = false
+        wordIsItem = false
+        rejected = []
+        lastWasSpace = true
+        lastSpaceTime = now()
+        afterEdit()
+    }
+
+    /// Delete straight after a tapped suggestion: the word goes and what was typed comes back.
+    private func undoSuggestion(_ record: AcceptedSuggestion) {
+        ensureTail()
+        let edit = SuggestionRules.undo(typed: record.typed, word: record.word)
+        tracker.noteEdit(at: now())
+        for _ in 0..<edit.deleteCount { proxy.deleteBackward() }
+        if !edit.insert.isEmpty { proxy.insertText(edit.insert) }
+        let removed = record.word + " "
+        let spoken = planner.deletedWord(removed)
+        if record.typed.isEmpty {
+            onSpeak?(spoken)
+        } else {
+            onSpeak?(planner.insertedWord(record.typed))
+            if restored.count > 30 { restored = [] }
+            restored.insert(record.typed.lowercased())
+        }
+        removeFromTail(removed.count)
+        append(edit.insert)
+        clearTransient()
+        wordIsSwiped = false
+        lastWasSpace = false
+        afterEdit()
+    }
+
     // MARK: Swipe
 
     private func insertSwipe(_ words: [String]) {
@@ -662,6 +779,7 @@ final class TextController {
     private func clearTransient() {
         swipe = nil
         correction = nil
+        accepted = nil
     }
 
     private func forgetPosition() {
@@ -695,6 +813,7 @@ final class TextController {
 
     private func afterEdit() {
         refreshAutoCapitals()
+        updateSuggestions()
         onChange?()
     }
 

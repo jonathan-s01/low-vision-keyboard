@@ -18,6 +18,17 @@ final class BackupFileTests: XCTestCase {
         XCTAssertTrue(result.notes.isEmpty)
     }
 
+    func testSuggestionSettingsAreClampedOnRestore() throws {
+        var settings = KeyboardSettings()
+        settings.suggestions.enabled = true
+        settings.suggestions.count = 7
+        settings.suggestions.textSize = 900
+        let result = try BackupFile.restore(from: BackupFile.export(settings))
+        XCTAssertTrue(result.settings.suggestions.enabled)
+        XCTAssertEqual(result.settings.suggestions.count, 3)
+        XCTAssertEqual(result.settings.suggestions.textSize, 48)
+    }
+
     func testRejectsBadFiles() {
         for text in ["", "nope", "[]", "{}", #"{"format":"x","version":1,"settings":{}}"#,
                      #"{"format":"accessible-keyboard-backup","version":1}"#] {

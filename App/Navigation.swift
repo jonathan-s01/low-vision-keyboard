@@ -12,6 +12,7 @@ enum Destination: Hashable {
     case swipePractice
     case touchAndHold
     case spelling
+    case wordSuggestions
     case myWords
     case personalCorrections
     case savedText
@@ -60,6 +61,7 @@ struct DestinationView: View {
         case .swipePractice: SwipePracticeView()
         case .touchAndHold: TouchAndHoldView()
         case .spelling: SpellingView()
+        case .wordSuggestions: SuggestionsView()
         case .myWords: MyWordsView()
         case .personalCorrections: PersonalCorrectionsView()
         case .savedText: SavedTextView()

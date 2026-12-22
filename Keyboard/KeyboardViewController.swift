@@ -200,6 +200,12 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
             feedback.play(.letter)
             if text.correction != nil { text.restoreOriginal() } else { text.chooseAlternative(at: index) }
         }
+        strip.onSuggestion = { [weak self] index in
+            self?.feedback.play(.letter)
+            self?.text.chooseSuggestion(at: index)
+        }
+        text.suggesterProvider = { [weak self] in self?.words.readySuggester() }
+        words.onSuggesterReady = { [weak self] in MainActor.assumeIsolated { self?.text.refreshSuggestions() } }
         text.onEdge = { [weak self] in self?.reachedEdge() }
         text.onRepeatDeleted = { [weak self] in self?.feedback.play(.delete) }
         toolsPage.onMove = { [weak self] move, repeating in
@@ -262,6 +268,8 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         feedback.vibrates = typing.haptics
         feedback.hasFullAccess = hasFullAccess
         strip.apply(theme: theme)
+        strip.apply(suggestions: settings.suggestions)
+        strip.setDirectTouch(typing.directTouchWithVoiceOver)
         for bar in [savedPage.bar, toolsPage.bar] { bar.policy = TouchPolicy(typing) }
         savedPage.configure(items: settings.savedText, theme: theme)
         toolsPage.configure(themes: settings.themes, currentID: theme.id, theme: theme, policy: TouchPolicy(typing))
@@ -362,6 +370,7 @@ final class KeyboardViewController: UIInputViewController, TouchControllerDelega
         } else {
             strip.setButtons(text.alternatives, hint: "Replaces the word")
         }
+        strip.setSuggestions(text.suggestions)
         syncAccessibility()
     }
 

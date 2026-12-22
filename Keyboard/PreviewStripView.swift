@@ -6,12 +6,17 @@ import UIKit
 @MainActor
 final class PreviewStripView: UIView {
     var onButton: ((Int) -> Void)?
+    var onSuggestion: ((Int) -> Void)?
 
     private let keyBox = UILabel()
     private let wordLabel = UILabel()
     private var buttons: [KeyButton] = []
     private var theme = Theme.starters[0]
     private var hint = ""
+    private var suggestionButtons: [KeyButton] = []
+    private var suggestionWords: [String] = []
+    private var suggestionOptions = SuggestionSettings()
+    private var directTouch = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -48,6 +53,69 @@ final class PreviewStripView: UIView {
         setNeedsLayout()
     }
 
+    /// The look of the suggestion buttons. Does nothing when suggestions are off, which is how it always was.
+    func apply(suggestions options: SuggestionSettings) {
+        let clamped = options.clamped
+        suggestionOptions = clamped
+        guard clamped.enabled else {
+            suggestionButtons.forEach { $0.removeFromSuperview() }
+            suggestionButtons = []
+            suggestionWords = []
+            return
+        }
+        if suggestionButtons.count != clamped.count {
+            suggestionButtons.forEach { $0.removeFromSuperview() }
+            suggestionButtons = (0..<clamped.count).map { index in
+                let button = KeyButton(title: "")
+                button.accessibilityTraits = .button
+                button.label.minimumScaleFactor = 0.2
+                button.addAction(UIAction { [weak self] _ in self?.onSuggestion?(index) }, for: .touchUpInside)
+                addSubview(button)
+                return button
+            }
+        }
+        var style = theme.base
+        if let color = clamped.textColor { style.text = color }
+        if let color = clamped.backgroundColor { style.background = color }
+        let weight: UIFont.Weight = clamped.usesBold(systemBoldText: UIAccessibility.isBoldTextEnabled) ? .bold : .regular
+        let design = clamped.font
+        for button in suggestionButtons {
+            button.apply(style, over: theme.keyboardBackground)
+            button.fontOverride = { size in design.uiFont(size: size, weight: weight) }
+        }
+        showSuggestions()
+        setNeedsLayout()
+    }
+
+    func setDirectTouch(_ on: Bool) {
+        directTouch = on
+        for button in suggestionButtons {
+            if on { button.accessibilityTraits.insert(.allowsDirectInteraction) }
+            else { button.accessibilityTraits.remove(.allowsDirectInteraction) }
+        }
+    }
+
+    /// Words to tap. Swipe alternatives and the restore button take the room first.
+    func setSuggestions(_ words: [String]) {
+        guard words != suggestionWords else { return }
+        suggestionWords = words
+        showSuggestions()
+        setNeedsLayout()
+    }
+
+    private func showSuggestions() {
+        for (index, button) in suggestionButtons.enumerated() {
+            let word = suggestionWords.indices.contains(index) ? suggestionWords[index] : nil
+            button.isHidden = word == nil || !buttons.isEmpty
+            if let word {
+                button.title = word
+                button.accessibilityLabel = "Suggestion: \(word)"
+                button.accessibilityHint = "Types the word and a space"
+            }
+        }
+        setDirectTouch(directTouch)
+    }
+
     func setKey(_ text: String?) {
         keyBox.text = text
         keyBox.alpha = text == nil ? 0 : 1
@@ -62,6 +130,7 @@ final class PreviewStripView: UIView {
     func setButtons(_ words: [String], hint newHint: String) {
         guard words != buttons.map(\.title) || newHint != hint else { return }
         hint = newHint
+        defer { showSuggestions() }
         buttons.forEach { $0.removeFromSuperview() }
         buttons = words.enumerated().map { index, word in
             let button = KeyButton(title: word)
@@ -94,8 +163,36 @@ final class PreviewStripView: UIView {
                 right -= width + gap
             }
         }
+        if buttons.isEmpty, !suggestionButtons.isEmpty {
+            let available = bounds.width - height - gap * 3
+            let count = CGFloat(suggestionButtons.count)
+            let width = (available * 0.72 - gap * (count - 1)) / count
+            let buttonHeight = max(height, min(44, bounds.height))
+            let size = CGFloat(suggestionOptions.fontSize(buttonHeight: Double(buttonHeight)))
+            var x = right - width * count - gap * (count - 1)
+            for button in suggestionButtons {
+                button.fontSize = size
+                button.frame = CGRect(x: x, y: (bounds.height - buttonHeight) / 2, width: width, height: buttonHeight)
+                x += width + gap
+            }
+            right -= width * count + gap * count
+        }
         let left = keyBox.frame.maxX + gap
         wordLabel.frame = CGRect(x: left, y: 0, width: max(right - left, 0), height: bounds.height)
-        accessibilityElements = [wordLabel] + buttons
+        accessibilityElements = [wordLabel] + buttons + suggestionButtons.filter { !$0.isHidden }
+    }
+}
+
+extension SuggestionFont {
+    func uiFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        let design: UIFontDescriptor.SystemDesign
+        switch self {
+        case .system: return base
+        case .rounded: design = .rounded
+        case .serif: design = .serif
+        case .monospaced: design = .monospaced
+        }
+        return base.fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: size) } ?? base
     }
 }

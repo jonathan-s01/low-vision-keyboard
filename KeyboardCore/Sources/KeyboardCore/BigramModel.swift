@@ -104,6 +104,24 @@ public final class BigramModel: @unchecked Sendable {
             guard word < 65536, let at = BigramModel.search(model.next, UInt16(word), lower: lower, upper: upper) else { return nil }
             return Double(model.cost[at]) / 16
         }
+
+        /// The words most likely to follow, as positions in the word list, most likely first.
+        /// `allowed` can leave words out. Only reads the pairs of this one word.
+        public func mostLikely(limit: Int, allowed: (Int) -> Bool = { _ in true }) -> [Int] {
+            guard limit > 0 else { return [] }
+            var best: [(word: Int, cost: UInt8)] = []
+            for at in lower..<upper {
+                let cost = model.cost[at]
+                if best.count == limit, cost >= best[best.count - 1].cost { continue }
+                let word = Int(model.next[at])
+                guard allowed(word) else { continue }
+                var place = best.count
+                while place > 0, best[place - 1].cost > cost { place -= 1 }
+                best.insert((word, cost), at: place)
+                if best.count > limit { best.removeLast() }
+            }
+            return best.map(\.word)
+        }
     }
 
     private static func search(_ array: [UInt16], _ value: UInt16) -> Int? {

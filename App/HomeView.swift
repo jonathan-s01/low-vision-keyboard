@@ -20,6 +20,8 @@ struct HomeView: View {
                         model.settings.typing.allowsSwipe ? "On" : "Off")
                     row(.touchAndHold, "hand.tap", "Touch and hold", "Touch, delete, More and 123 keys")
                     row(.spelling, "textformat.abc", "Spelling and capitals", "Autocorrect, my words, contact names and typo fixes")
+                    row(.wordSuggestions, "text.append", "Word suggestions",
+                        model.settings.suggestions.enabled ? "On" : "Off")
                     row(.savedText, "text.quote", "Saved text", savedSummary)
                 }
                 Section("Sound and speech") {
