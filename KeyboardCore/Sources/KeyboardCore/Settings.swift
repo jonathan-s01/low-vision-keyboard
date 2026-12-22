@@ -127,6 +127,9 @@ public struct TypingSettings: Codable, Hashable, Sendable {
     public var haptics = false
     /// A short sound, different from the key clicks, when autocorrect or a personal typo fix changes a word.
     public var correctionSound = false
+    /// How loud the correction sound is, 0.1 to 1, and its pitch in steps up or down from the usual.
+    public var correctionSoundVolume = 0.8
+    public var correctionSoundPitch = 0.0
 
     public init() {}
 

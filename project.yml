@@ -28,6 +28,8 @@ targets:
         buildPhase: resources
       # Shared with the keyboard so swipe practice sizes its keys the same way.
       - path: Shared/Logic/SizingRules.swift
+      # The app plays the correction chime so it can be heard before typing.
+      - path: Shared/ChimePlayer.swift
     dependencies:
       - target: Keyboard
       - target: Emoji

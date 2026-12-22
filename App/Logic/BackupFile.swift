@@ -194,6 +194,8 @@ enum BackupFile {
         t.heightFraction = ThemeFile.clamp(t.heightFraction, 0.25...0.5, fallback: 0.4)
         t.emojiSize = ThemeFile.clamp(t.emojiSize, 24...80, fallback: 44)
         t.emojiSearchSize = ThemeFile.clamp(t.emojiSearchSize, 20...64, fallback: 32)
+        t.correctionSoundVolume = ThemeFile.clamp(t.correctionSoundVolume, CorrectionChime.volumeRange, fallback: 0.8)
+        t.correctionSoundPitch = ThemeFile.clamp(t.correctionSoundPitch, CorrectionChime.pitchRange, fallback: 0).rounded()
         t.emojiKeyboardHeightFraction = ThemeFile.clamp(t.emojiKeyboardHeightFraction, 0.25...0.6, fallback: 0.4)
         t.customLayouts = sanitized(t.customLayouts)
         if t.emojiCategoryBarHeight != 0 {

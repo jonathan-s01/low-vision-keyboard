@@ -207,7 +207,7 @@ Opens from the More key. Moving the cursor is the top priority here.
 
 ## 9. Feedback
 
-Optional click sounds and vibration, with a different feel for letters, space, delete and return. Both are treated as needing Full Access. Also optional (`correctionSound`, off by default): a short "tink" (system sound 1057) when autocorrect or a personal typo fix changes a word, so a correction can be told apart from a mistyped word. It plays even with key clicks off, and with vibration on it adds a success haptic.
+Optional click sounds and vibration, with a different feel for letters, space, delete and return. Both are treated as needing Full Access. Also optional (`correctionSound`, off by default): a short "tink" (`CorrectionChime`, made in code so its volume, 10 to 100 percent, and pitch, up to 12 semitones up or down, can be set; the app plays it as you change them) when autocorrect or a personal typo fix changes a word, so a correction can be told apart from a mistyped word. It plays even with key clicks off, and with vibration on it adds a success haptic.
 
 ## 10. Dictation
 

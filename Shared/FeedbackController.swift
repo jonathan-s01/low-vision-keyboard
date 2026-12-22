@@ -48,14 +48,13 @@ final class FeedbackController {
 
     /// Autocorrect changed a word, and the person asked to hear it. Played whether or not key clicks are
     /// on. With vibration on, a double tap too, so it can be felt apart from a key press.
-    func playCorrection() {
+    func playCorrection(pitch: Double, volume: Double) {
         guard hasFullAccess else { return }
-        AudioServicesPlaySystemSound(Self.correctionSound)
+        chime.play(pitch: pitch, volume: volume)
         if vibrates { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     }
 
-    /// A bright "tink", unlike any key click.
-    private static let correctionSound: SystemSoundID = 1057
+    private let chime = ChimePlayer()
 
     private static func sound(for kind: FeedbackKind) -> SystemSoundID {
         switch kind {
